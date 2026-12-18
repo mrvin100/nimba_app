@@ -26,6 +26,7 @@ import java.net.http.HttpResponse
 import java.time.LocalDate
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @Import(TestcontainersConfiguration::class)
 @TestPropertySource(properties = ["storage.amortization-schedule-dir=build/test-storage/credit-cases"])
@@ -58,23 +59,27 @@ class TradeGenerationEndpointTest(
         return client
     }
 
-    private fun newCaseId(): UUID =
+    private fun newCaseId(
+        currency: String = "GNF",
+        productType: ProductType = ProductType.LEASING,
+        contractType: ContractType? = ContractType.AVEC_CONTRAT,
+    ): UUID =
         creditCases
             .createCase(
                 CreateCreditCaseCommand(
                     com.nimba.seedClient(clients, "ETS OC ET FRERES"),
-                    ProductType.LEASING,
-                    "GNF",
+                    productType,
+                    currency,
                     analystId(),
-                    contractType = ContractType.AVEC_CONTRAT,
+                    contractType = contractType,
                 ),
             ).id
 
     private fun uploadValid(
         client: HttpClient,
         caseId: UUID,
+        content: ByteArray = File("docs/examples/exemple-echeancier-valide.csv").readBytes(),
     ) {
-        val content = File("docs/examples/exemple-echeancier-valide.csv").readBytes()
         val head =
             (
                 "--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"echeancier.csv\"\r\n" +
@@ -153,5 +158,60 @@ class TradeGenerationEndpointTest(
         val response = generate(anonymous, caseId)
 
         assertEquals(401, response.statusCode())
+    }
+
+    @Test
+    fun `does not print a lettre de change for a residual value of zero`() {
+        val client = authenticatedClient()
+        val caseId = newCaseId()
+        val zeroVr =
+            File("docs/examples/exemple-echeancier-valide.csv")
+                .readText()
+                .lines()
+                .joinToString("\n") { if (it.startsWith("VR;")) "VR;;0;0;0;0;0;0;0;0;0;" else it }
+        uploadValid(client, caseId, zeroVr.toByteArray(Charsets.UTF_8))
+
+        val response = generate(client, caseId)
+        assertEquals(201, response.statusCode(), response.body())
+
+        val active = trades.findByCreditCaseIdAndActiveIsTrueOrderByDueDateAsc(caseId)
+        assertEquals(24, active.size)
+        assertTrue(active.none { it.numeroEcheance.equals("VR", ignoreCase = true) })
+    }
+
+    @Test
+    fun `writes the amount in words in the case currency when it is not GNF`() {
+        val client = authenticatedClient()
+        val caseId = newCaseId(currency = "USD")
+        uploadValid(client, caseId)
+
+        val response = generate(client, caseId)
+        assertEquals(201, response.statusCode(), response.body())
+
+        val first = trades.findByCreditCaseIdAndActiveIsTrueOrderByDueDateAsc(caseId).first { it.numeroEcheance == "1" }
+        assertTrue(first.amountInWords.endsWith("Dollars Américains"), first.amountInWords)
+    }
+
+    @Test
+    fun `refuses with 422 a currency the amount in words cannot name`() {
+        val client = authenticatedClient()
+        val caseId = newCaseId(currency = "XOF")
+        uploadValid(client, caseId)
+
+        val response = generate(client, caseId)
+
+        assertEquals(422, response.statusCode(), response.body())
+        assertTrue(trades.findByCreditCaseIdAndActiveIsTrueOrderByDueDateAsc(caseId).isEmpty())
+    }
+
+    @Test
+    fun `refuses with 409 to generate traites for a case type that produces none`() {
+        val client = authenticatedClient()
+        val caseId = newCaseId(productType = ProductType.MC2_MUFFA, contractType = null)
+
+        val response = generate(client, caseId)
+
+        assertEquals(409, response.statusCode(), response.body())
+        assertTrue(response.body().contains("traites"), response.body())
     }
 }

@@ -1,5 +1,6 @@
 package com.nimba.amortizationschedule.internal
 
+import com.nimba.shared.knownCurrencyNameInWords
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -21,10 +22,6 @@ import java.math.RoundingMode
  */
 @Component
 class AmountToFrenchWordsConverter {
-    // Single place to extend currency names; values are lower-cased and capitalised
-    // uniformly with the rest of the wording.
-    private val currencyNames = mapOf("GNF" to "francs guinéens")
-
     private val units =
         listOf(
             "zéro",
@@ -54,10 +51,13 @@ class AmountToFrenchWordsConverter {
     ): String {
         require(amount >= 0) { "Le montant ne peut pas être négatif : $amount" }
         val currencyName =
-            currencyNames[currency]
+            knownCurrencyNameInWords(currency)?.lowercase()
                 ?: throw IllegalArgumentException("Devise non supportée pour la conversion en lettres : $currency")
         return capitalizeWords("${numberToWords(amount)} $currencyName")
     }
+
+    /** Whether [currency] has a French name the lettre de change can print (GNF, USD, EUR). */
+    fun supports(currency: String): Boolean = knownCurrencyNameInWords(currency) != null
 
     /** Rounds to the nearest whole unit (no significant decimals in GNF) then converts. */
     fun convert(

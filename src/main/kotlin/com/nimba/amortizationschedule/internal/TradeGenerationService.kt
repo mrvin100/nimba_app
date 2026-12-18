@@ -1,5 +1,6 @@
 package com.nimba.amortizationschedule.internal
 
+import com.nimba.creditcase.CaseTypePolicies
 import com.nimba.creditcase.CreditCaseModuleApi
 import com.nimba.creditcase.getOrThrow
 import org.springframework.http.HttpStatus
@@ -16,7 +17,10 @@ import java.util.UUID
  * one transaction (all trades or none). Any previously active generation is marked
  * superseded first, so a case has exactly one active set of trades at a time
  * (NIMBA-24) — old trades stay in the database for traceability. Each line yields
- * one trade (ordinary lines then the VR), matching the cardinality rule.
+ * one trade (ordinary lines then the VR), matching the cardinality rule, except a
+ * line whose amount rounds to zero (a 0 % residual value): a lettre de change for
+ * nothing is never printed. Case types whose policy produces no traités
+ * (MC2/MUFFA) and currencies the amount in words cannot name are refused up front.
  */
 @Service
 class TradeGenerationService(
@@ -30,6 +34,19 @@ class TradeGenerationService(
     fun generate(creditCaseId: UUID): List<Trade> {
         val case =
             creditCases.getOrThrow(creditCaseId)
+        if (CaseTypePolicies.find(case.productType, case.contractType)?.generatesTraites == false) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Ce type de dossier ne donne pas lieu à des traites : aucune lettre de change n'est générée.",
+            )
+        }
+        if (!amountToWords.supports(case.currency)) {
+            throw ResponseStatusException(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "La devise ${case.currency} ne peut pas être écrite en lettres sur une traite " +
+                    "(devises prises en charge : GNF, USD, EUR).",
+            )
+        }
         val schedule =
             schedules.findFirstByCreditCaseIdOrderByVersionNumberDesc(creditCaseId)
                 ?: throw ResponseStatusException(
@@ -49,7 +66,7 @@ class TradeGenerationService(
                 .maxOrNull()
 
         val generated =
-            schedule.lines.map { line ->
+            schedule.lines.filterNot { it.loyerTtc.setScale(0, RoundingMode.HALF_UP).signum() == 0 }.map { line ->
                 val baseDate =
                     if (line.isResidualValue) {
                         lastEcheanceDate
