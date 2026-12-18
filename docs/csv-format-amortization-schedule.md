@@ -11,10 +11,15 @@ et les analystes DRI partagent cette référence unique. Document métier comple
   versions d'Excel antérieures à l'option UTF-8 — afin qu'un analyste sur un poste plus
   ancien n'ait pas à ré-enregistrer son fichier. Un fichier qui n'est valide dans aucun
   des deux encodages est rejeté avec un message explicite.
-- **Séparateur de colonnes :** point-virgule `;`. Choisi parce que les montants peuvent
-  contenir une virgule décimale ou des séparateurs selon la saisie ; la virgule est donc
-  exclue comme séparateur de colonnes.
-- **Format de date :** `JJ/MM/AAAA`.
+- **Séparateur de colonnes :** point-virgule `;` (forme canonique des fichiers d'exemple).
+  Le parseur accepte aussi la virgule `,`, la tabulation et la barre verticale `|` : il
+  essaie les séparateurs présents dans les 40 premières lignes non vides, du plus
+  fréquent au moins fréquent, et retient le premier qui fait apparaître l'en-tête du
+  tableau (un bloc de paramètres clairsemé au-dessus du tableau ne le trompe donc pas).
+  Avec la virgule comme séparateur, une virgule dans un montant est un séparateur de
+  milliers.
+- **Format de date :** `JJ/MM/AAAA` (canonique) ; `M/J/AAAA` (export Excel anglais, choisi
+  quand il donne une progression mensuelle cohérente) et `AAAA-MM-JJ` sont aussi acceptés.
 - **Séparateur décimal des montants :** le point `.` est la forme canonique des fichiers
   d'exemple ; le parseur accepte aussi la virgule décimale (`,`) par tolérance.
 - **Première ligne :** ligne d'en-tête obligatoire, avec exactement les 12 noms de colonnes

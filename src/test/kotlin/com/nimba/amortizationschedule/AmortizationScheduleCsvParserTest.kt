@@ -178,4 +178,47 @@ class AmortizationScheduleCsvParserTest {
         assertFalse(result.hasErrors, "${result.errors}")
         assertNull(result.lines.single().capitalRestantDu)
     }
+
+    @Test
+    fun `reads a tab-delimited export`() {
+        val tsv = listOf(header, ordinaryRow("1"), ordinaryRow("2")).joinToString("\n") { it.replace(';', '\t') }
+
+        val result = parse(tsv)
+
+        assertFalse(result.hasErrors, "tab-delimited file should parse: ${result.errors}")
+        assertEquals(2, result.lines.size)
+    }
+
+    @Test
+    fun `finds the delimiter even when the first line carries none`() {
+        val content =
+            listOf(
+                "TABLEAU D'AMORTISSEMENT",
+                header.replace(';', ','),
+                ordinaryRow("1").replace(';', ','),
+            ).joinToString("\n")
+
+        val result = parse(content)
+
+        assertFalse(result.hasErrors, "comma file under a title line should parse: ${result.errors}")
+        assertEquals(1, result.lines.size)
+    }
+
+    @Test
+    fun `keeps the semicolon when decimal commas outnumber it`() {
+        val row = "1;01/05/2026;100,5;200,5;300,5;400,5;500,5;1402,0;1502,5;100,5;1603,0;5000,5"
+
+        val result = parse("$header\n$row")
+
+        assertFalse(result.hasErrors, "decimal commas must not be taken for the delimiter: ${result.errors}")
+        assertEquals(BigDecimal("1603.0"), result.lines.single().loyerTtc)
+    }
+
+    @Test
+    fun `accepts ISO dates`() {
+        val result = parse("$header\n1;2026-05-01;100;200;300;400;500;1400;1500;100;1600;5000")
+
+        assertFalse(result.hasErrors, "ISO date should parse: ${result.errors}")
+        assertEquals(java.time.LocalDate.of(2026, 5, 1), result.lines.single().dateEcheance)
+    }
 }
