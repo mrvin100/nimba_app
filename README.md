@@ -5,9 +5,11 @@
 > monolith** exposing a versioned REST API under `/api/v1`, consumed by the
 > sibling [`web/`](../web) Next.js service.
 
-Core flow of this phase: upload an amortization-schedule CSV → preview → persist →
-generate the trades (lettres de change) → export CSV / Word (3 traités per A4 page)
-→ server-computed amortization analytics.
+Scope today: the whole leasing credit-case circuit — client registry, dossier, TA
+upload (CSV) → preview → persist → trades (lettres de change) → CSV / Word export,
+Fiche d'analyse, guarantees, DCM/DRC review, comité decision, PV and FMP — plus the
+DCM caution dossiers (caution de soumission, attestations, prorogation, fiche
+d'approbation, notification).
 
 ## 📚 Documentation map
 
@@ -37,13 +39,25 @@ see [`.env.example`](.env.example)). Full build (needs Docker for Testcontainers
 
 ```
 com.nimba
-├── shared                  cross-cutting ONLY: ApiProperties, CurrentUser, PageResponse,
-│                           getOrThrow, SecurityConfig, WebConfig, ApiExceptionHandler
-├── identity  ◄────────┐    users+RBAC, session auth, invitations, org settings, avatars
-├── creditcase ◄───┐   │    the dossier (client credit file)
-├── amortizationschedule │  CSV → preview → persist → trades → exports → analytics
-└── audit                    mutation audit trail (interceptor + admin read API)
-     (arrows = allowed dependencies, ALWAYS through the target's *ModuleApi facade)
+├── shared                cross-cutting only: ApiProperties, CurrentUser, PageResponse,
+│                         getOrThrow, SecurityConfig, WebConfig, ApiExceptionHandler,
+│                         FrenchNumberWords (amounts in words)
+├── identity              users + memberships per direction (DRI/DCM/DRC/COMITE,
+│                         MANAGER/MEMBER) + ADMIN, session auth, invitations, org settings
+├── client                the single client registry shared by DRI and DCM
+├── catalog               product families (financement, caution)
+├── creditcase            the credit dossier + CaseTypePolicies (product × contract)
+├── amortizationschedule  TA upload → preview → persist → trades → CSV/Word → analytics
+├── guarantee             guarantees (held / to collect) with attachments
+├── analysissheet         Fiche d'analyse: typed sections per FA variant + Word export
+├── review                DCM/DRC comments per FA section
+├── workflow              cross-direction lifecycle (BROUILLON → revues → comité)
+├── pv                    procès-verbal, frozen snapshot after the comité
+├── fmp                   fiche de mise en place, extract of the final PV
+├── caution               DCM caution dossiers (SMS/ACF/AFC/PRO), fiche, notification
+├── signatory             bank signatories printed on the documents
+├── notification          in-app notifications
+└── audit                 mutation audit trail (interceptor + admin read API)
 ```
 
 `ModularityTests` fails the build on any boundary violation. Details, data flows
