@@ -92,7 +92,14 @@ class TradeDocxExportService(
 
         // The traité prints the client's account when it is captured on the case;
         // the configured bank-side default only covers legacy cases.
-        val accountNumber = case.accountNumber?.takeIf { it.isNotBlank() } ?: traite.accountNumber
+        val accountNumber =
+            case.accountNumber?.takeIf { it.isNotBlank() }
+                ?: traite.accountNumber.takeIf { it.isNotBlank() }
+                ?: throw ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Le numéro de compte du dossier est vide : renseignez-le avant d'exporter les traites, " +
+                        "il est imprimé sur chaque lettre de change.",
+                )
 
         val document = XWPFDocument()
         configureA4(document)
