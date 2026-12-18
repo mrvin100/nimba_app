@@ -45,4 +45,24 @@ class FrenchNumberWordsTest {
         assertEquals("Mille", BigDecimal("1000").toFrenchWords())
         assertEquals("Un Million", BigDecimal("1000000").toFrenchWords())
     }
+
+    @Test
+    fun `keeps cent and quatre-vingt singular before the invariable mille`() {
+        assertEquals("Deux Cent Mille", BigDecimal("200000").toFrenchWords())
+        assertEquals("Quatre Vingt Mille", BigDecimal("80000").toFrenchWords())
+        assertEquals("Quatre Millions Deux Cent Mille", BigDecimal("4200000").toFrenchWords())
+        assertEquals("Trois Cent Mille Deux Cents", BigDecimal("300200").toFrenchWords())
+    }
+
+    @Test
+    fun `keeps cents and quatre-vingts plural before the nouns million and milliard`() {
+        assertEquals("Deux Cents Millions", BigDecimal("200000000").toFrenchWords())
+        assertEquals("Quatre Vingts Milliards", BigDecimal("80000000000").toFrenchWords())
+    }
+
+    @Test
+    fun `spells a thousand milliards and more with a full multiplier`() {
+        assertEquals("Mille Milliards", BigDecimal("1000000000000").toFrenchWords())
+        assertEquals("Deux Mille Cinq Cents Milliards", BigDecimal("2500000000000").toFrenchWords())
+    }
 }
