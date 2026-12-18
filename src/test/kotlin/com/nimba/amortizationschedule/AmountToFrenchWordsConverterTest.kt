@@ -82,6 +82,19 @@ class AmountToFrenchWordsConverterTest {
     }
 
     @Test
+    fun spellsOtherKnownCurrencies() {
+        assertEquals("Deux Cents Dollars Américains", converter.convert(200, "USD"))
+        assertEquals("Mille Euros", converter.convert(1_000, "EUR"))
+    }
+
+    @Test
+    fun reportsWhichCurrenciesItSupports() {
+        kotlin.test.assertTrue(converter.supports("GNF"))
+        kotlin.test.assertTrue(converter.supports("usd"))
+        kotlin.test.assertFalse(converter.supports("XOF"))
+    }
+
+    @Test
     fun rejectsUnknownCurrency() {
         assertFailsWith<IllegalArgumentException> { converter.convert(100, "XOF") }
     }

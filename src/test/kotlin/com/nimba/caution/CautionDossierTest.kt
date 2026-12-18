@@ -309,7 +309,7 @@ class CautionDossierTest(
         assertContains(text, "Objet : Notification de caution")
         assertContains(text, "SOCIETE GUINEE BATI BUSINESS SARL")
         assertContains(text, "Mr Kalil Kourouma")
-        assertContains(text, "ARTICULATION DES CONCOURS :")
+        assertContains(text, "I. ARTICULATION DES CONCOURS :")
         assertContains(text, "Trois (03) cautions de soumission de GNF 306 000 000 : Lot 4, Lot6 et LOT8 ;")
         assertContains(text, "II. GARANTIES RETENUES :")
         assertContains(text, "Signature de trois (03) traites.")
@@ -551,8 +551,9 @@ class CautionDossierTest(
 
         assertContains(text, "A l'Attention de la Directrice Administrative")
         assertContains(text, "Madame,")
-        // An unset letter reference prints the paper form's blank, not "RAS".
-        assertContains(text, "/AFB/DCM/DGA/")
+        // An unset letter reference prints the paper form's blank, not "RAS", with
+        // the year of the letter's own issue date.
+        assertContains(text, "/AFB/DCM/DGA/26")
         // An unset customer reference drops its line entirely.
         assertTrue(!text.contains("V/Réf"))
         // No heading is ever left with nothing under it.
@@ -583,5 +584,60 @@ class CautionDossierTest(
             assertEquals(2835, margins.left.toString().toInt())
             assertEquals(793, margins.right.toString().toInt())
         }
+    }
+
+    @Test
+    fun `the fiche totals the requested soumission from the lots' cautions, not from a keyed-in figure`() {
+        val dcm = dcmMemberId()
+        val client =
+            clients
+                .create(
+                    CreateClientCommand(
+                        matricule = "M-${UUID.randomUUID()}",
+                        raisonSociale = "SOCIETE GUINEE BATI BUSINESS SARL",
+                        createdBy = dcm,
+                    ),
+                ).id
+        val dossier =
+            cautions.createDossier(
+                CreateDossierCommand(
+                    clientId = client,
+                    sequence = nextDossierSequence(),
+                    content =
+                        mapOf(
+                            "beneficiaire" to "MINISTERE DE L'ELEVAGE",
+                            "engSoumissionEncours" to "987 828 828",
+                            // Deliberately out of step with the documents: it must be ignored.
+                            "engSoumissionSollicite" to "777 777",
+                            "engTresorerieSollicite" to "0",
+                            "lots" to "Lot 4, Lot 6",
+                        ),
+                    createdBy = dcm,
+                ),
+            )
+        listOf("Lot 4", "Lot 6").forEach { lot ->
+            cautions.create(
+                CreateCautionCommand(
+                    clientId = client,
+                    documentType = CautionDocumentType.SMS,
+                    dossierId = dossier.id,
+                    content =
+                        mapOf(
+                            "lot" to lot,
+                            "devise" to "GNF",
+                            "montant" to "306 000 000",
+                            "dateOffre" to "2026-07-13",
+                            "dateExpiration" to "2026-10-13",
+                        ),
+                    createdBy = dcm,
+                    sequence = cautions.suggestNextSequence(CautionDocumentType.SMS),
+                ),
+            )
+        }
+
+        val text = docText(export.exportDossierFiche(dossier.id).content)
+
+        assertContains(text, "612 000 000")
+        assertTrue(!text.contains("777 777"), "the keyed-in figure must not print: $text")
     }
 }

@@ -43,8 +43,10 @@ context from `AGENTS.md`.
 
 - Do **not** add a `tenant_id` column or any tenant filter — Nimba is mono-tenant by
   design (backlog Section 9)
-- Authentication is a Spring Security `httpOnly` session cookie, not JWT. One role:
-  `DRI_ANALYST`. Do not introduce a token/refresh flow or a multi-role system.
+- Authentication is a Spring Security `httpOnly` session cookie, not JWT. Do not
+  introduce a token/refresh flow. Authorization is the multi-direction RBAC described
+  in `AGENTS.md` (`ROLE_{DEPARTMENT}_{ROLE}` + `ROLE_ADMIN`); extend it, never add a
+  parallel role system.
 
 ### PR & Commit Rules
 

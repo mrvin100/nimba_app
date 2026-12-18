@@ -23,7 +23,7 @@ import java.time.temporal.ChronoUnit
  * described for a non-technical analyst.
  *
  * It is tolerant of what analysts actually export from Excel while keeping data
- * integrity: the delimiter (',' or ';'), a leading block of parameter rows above the
+ * integrity: the delimiter (';', ',', tab or '|'), a leading block of parameter rows above the
  * table, French or snake_case column headers, and a trailing TOTAL row are all
  * accepted. Ambiguous formats are resolved deterministically — the date format
  * (dd/MM vs MM/dd) is chosen as the one giving a coherent monthly progression, and
@@ -68,7 +68,11 @@ class AmortizationScheduleCsvParser {
             listOf(
                 DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT),
                 DateTimeFormatter.ofPattern("M/d/uuuu").withResolverStyle(ResolverStyle.STRICT),
+                // ISO dates, as an Excel date cell is written by some exports and tools.
+                DateTimeFormatter.ofPattern("uuuu-M-d").withResolverStyle(ResolverStyle.STRICT),
             )
+        private val DELIMITER_CANDIDATES = listOf(';', ',', '\t', '|')
+        private const val DELIMITER_SAMPLE_LINES = 40
         private val CANONICAL_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT)
         private val POSITIVE_INTEGER = Regex("""\d+""")
 
@@ -84,20 +88,12 @@ class AmortizationScheduleCsvParser {
         val errors = mutableListOf<ScheduleError>()
         try {
             val content = decode(input.readAllBytes())
-            val delimiter = if (firstLine(content).count { it == ',' } > firstLine(content).count { it == ';' }) ',' else ';'
+            val (delimiter, records) = detectDelimiter(content)
             // When the field delimiter is a comma, any comma inside a (quoted) amount can
             // only be a thousands separator — a file that used ',' as its decimal mark
             // could not also use it to separate fields. This resolves the "305,257"
             // (= 305257, not 305.257) ambiguity for Excel's "CSV UTF-8 (comma delimited)".
             val commaIsDelimiter = delimiter == ','
-            val format =
-                CSVFormat.DEFAULT
-                    .builder()
-                    .setDelimiter(delimiter)
-                    .setIgnoreSurroundingSpaces(true)
-                    .setTrim(true)
-                    .get()
-            val records = format.parse(StringReader(content)).use { it.records }
 
             val headerIndex = records.indexOfFirst { columnIndex(it) != null }
             if (headerIndex < 0) {
@@ -142,6 +138,57 @@ class AmortizationScheduleCsvParser {
             }
         }
         return ParseResult(lines, errors)
+    }
+
+    /**
+     * Picks the column delimiter among `;`, `,`, tab and `|`. Candidates are tried in
+     * order of how often they appear in the first lines (the parameter block above the
+     * table can be sparse, so the first line alone is not enough), and the first one
+     * that yields a recognizable table header wins. Without any header, the most
+     * frequent candidate is kept so the usual "header not found" error is reported.
+     */
+    private fun detectDelimiter(content: String): Pair<Char, List<CSVRecord>> {
+        val sample =
+            content
+                .lineSequence()
+                .filter { it.isNotBlank() }
+                .take(DELIMITER_SAMPLE_LINES)
+                .joinToString("\n")
+        val candidates =
+            DELIMITER_CANDIDATES
+                .map { it to sample.count { char -> char == it } }
+                .filter { it.second > 0 }
+                .sortedByDescending { it.second }
+                .map { it.first }
+                .ifEmpty { listOf(';') }
+        var fallback: Pair<Char, List<CSVRecord>>? = null
+        var firstFailure: Exception? = null
+        for (candidate in candidates) {
+            val records =
+                try {
+                    records(content, candidate)
+                } catch (ex: Exception) {
+                    if (firstFailure == null) firstFailure = ex
+                    continue
+                }
+            if (records.any { columnIndex(it) != null }) return candidate to records
+            if (fallback == null) fallback = candidate to records
+        }
+        return fallback ?: throw (firstFailure ?: IllegalStateException("Aucun séparateur de colonnes exploitable."))
+    }
+
+    private fun records(
+        content: String,
+        delimiter: Char,
+    ): List<CSVRecord> {
+        val format =
+            CSVFormat.DEFAULT
+                .builder()
+                .setDelimiter(delimiter)
+                .setIgnoreSurroundingSpaces(true)
+                .setTrim(true)
+                .get()
+        return format.parse(StringReader(content)).use { it.records }
     }
 
     /**
@@ -344,8 +391,6 @@ class AmortizationScheduleCsvParser {
             else -> cleaned
         }
     }
-
-    private fun firstLine(content: String): String = content.lineSequence().firstOrNull().orEmpty()
 
     private fun fatal(message: String) = ParseResult(emptyList(), listOf(ScheduleError(null, null, message)), fatal = true)
 

@@ -229,4 +229,29 @@ class TradeExportEndpointTest(
 
         assertTrue(response.statusCode() == 401, "expected 401 but was ${response.statusCode()}")
     }
+
+    @Test
+    fun `refuses the Word export while the case has no account number to print`() {
+        val client = authenticatedClient()
+        val created =
+            creditCases.createCase(
+                CreateCreditCaseCommand(
+                    com.nimba.seedClient(clients, "ETS OC ET FRERES"),
+                    ProductType.LEASING,
+                    "GNF",
+                    analystId(),
+                    contractType = ContractType.AVEC_CONTRAT,
+                ),
+            )
+        uploadValidAndGenerate(client, created.id)
+
+        val response =
+            client.send(
+                HttpRequest.newBuilder(URI("${base(created.id)}/trades/export/docx")).GET().build(),
+                HttpResponse.BodyHandlers.ofString(),
+            )
+
+        assertEquals(422, response.statusCode(), response.body())
+        assertContains(response.body(), "numéro de compte")
+    }
 }

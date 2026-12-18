@@ -35,6 +35,7 @@ import java.math.BigInteger
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.Normalizer
+import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -75,6 +76,7 @@ class CautionDocxExportService(
     private val cautions: CautionModuleApi,
     private val clients: ClientModuleApi,
     private val identity: IdentityModuleApi,
+    private val clock: Clock,
 ) {
     private val shortDate = DateTimeFormatter.ofPattern("dd-MM-uu")
 
@@ -732,7 +734,7 @@ class CautionDocxExportService(
             spacingAfter = LETTER_SPACING_AFTER,
         )
 
-        boldHeading(document, "ARTICULATION DES CONCOURS :")
+        boldHeading(document, "I. ARTICULATION DES CONCOURS :")
         multilineParagraphsOrRas(document, content["articulationConcours"])
 
         boldHeading(document, "II. GARANTIES RETENUES :")
@@ -780,11 +782,15 @@ class CautionDocxExportService(
     /**
      * The letter's own reference. Unset, the model's blank pattern is printed for
      * the DCM to complete by hand (`N°/    /AFB/DCM/DGA/26`) rather than a "RAS",
-     * which would read as "this letter has no reference".
+     * which would read as "this letter has no reference". Its year is the letter's
+     * own (its issue date), falling back to today only when none was entered, so a
+     * letter dated in December keeps its year when printed in January.
      */
-    private fun notificationReference(content: Map<String, String>): String =
-        content["notifReference"]?.takeIf { it.isNotBlank() }
-            ?: "N°/        /AFB/DCM/DGA/${LocalDate.now().format(DateTimeFormatter.ofPattern("uu"))}"
+    private fun notificationReference(content: Map<String, String>): String {
+        content["notifReference"]?.takeIf { it.isNotBlank() }?.let { return it }
+        val letterDate = content["dateEmission"]?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now(clock)
+        return "N°/        /AFB/DCM/DGA/${letterDate.format(DateTimeFormatter.ofPattern("uu"))}"
+    }
 
     /**
      * "A l'Attention du Directeur Général" / "de la Directrice Administrative" —
@@ -944,19 +950,34 @@ class CautionDocxExportService(
         val trSol = content["engTresorerieSollicite"]
         val soEnc = content["engSoumissionEncours"]
         val soSol = content["engSoumissionSollicite"]
+        // The "sollicité" of the soumission line is the caution issued for each lot,
+        // one row per lot like the paper model (3 × 306 000 000, total 918 000 000),
+        // so the total can never disagree with the documents. The value keyed in on
+        // the dossier is only used while no caution is attached yet.
+        val soumissionSollicitee =
+            lots.mapNotNull { it.caution }.map { grouped(it) }.ifEmpty { listOf(soSol.orRas()) }
+        val soumissionRows =
+            soumissionSollicitee.mapIndexed { index, sollicite ->
+                if (index == 0) {
+                    listOf(FCell("SOUMISSION"), FCell(soEnc.orRas()), FCell(sollicite))
+                } else {
+                    listOf(FCell(""), FCell(""), FCell(sollicite))
+                }
+            }
         ficheTable(
             document,
             thirds(),
             listOf(
                 headerCells(listOf("TYPES D'ENGAGEMENTS", "ENCOURS", "SOLLICITE")),
                 listOf(FCell("ENG. PAR TRESORERIE"), FCell(trEnc.orRas()), FCell(trSol.orRas())),
-                listOf(FCell("SOUMISSION"), FCell(soEnc.orRas()), FCell(soSol.orRas())),
+            ) + soumissionRows +
                 listOf(
-                    FCell("TOTAL", bold = true),
-                    FCell(sumGrouped(listOf(trEnc, soEnc)), bold = true),
-                    FCell(sumGrouped(listOf(trSol, soSol)), bold = true),
+                    listOf(
+                        FCell("TOTAL", bold = true),
+                        FCell(sumGrouped(listOf(trEnc, soEnc)), bold = true),
+                        FCell(sumGrouped(listOf(trSol) + soumissionSollicitee), bold = true),
+                    ),
                 ),
-            ),
         )
 
         ficheSection(document, "6- CONDITIONS DE BANQUES ET RENTABILITE")

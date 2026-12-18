@@ -25,7 +25,7 @@ local disk), and the conventions every module follows. Companion to `AGENTS.md`
  │ PostgreSQL  │            │ MinIO (S3 API)  │          │ Mailpit (dev)   │
  │ schema owned│            │ bucket `nimba`  │          │ real relay in   │
  │ by Flyway   │            │ avatars/{id}    │          │ prod (MAIL_*)   │
- │ V1..V10     │            │ branding/logo   │          └────────────────┘
+ │ V1..V41     │            │ branding/logo   │          └────────────────┘
  └─────────────┘            └─────────────────┘
         ▲
         │ local filesystem (storage.amortization-schedule-dir)
@@ -58,24 +58,30 @@ everything under `internal/` is inaccessible to other modules —
 
 ```
 com.nimba
-├── shared                cross-cutting only: ApiProperties, CurrentUser,
-│                         PageResponse, getOrThrow, SecurityConfig, WebConfig,
-│                         ApiExceptionHandler, CorrelationIdFilter, TimeConfig
-├── identity              users + memberships (RBAC), session auth, bootstrap,
-│                         invitations, team, admin user-management, organisation
-│                         settings, avatars, organisation logo
-├── creditcase            the client credit file (dossier)
-├── amortizationschedule  CSV upload → preview → persist → trades → CSV/Word export
+├── shared                cross-cutting only: ApiProperties, CurrentUser, PageResponse,
+│                         getOrThrow, SecurityConfig, WebConfig, ApiExceptionHandler,
+│                         FrenchNumberWords (amounts in words)
+├── identity              users + memberships per direction (DRI/DCM/DRC/COMITE,
+│                         MANAGER/MEMBER) + ADMIN, session auth, invitations, org settings
+├── client                the single client registry shared by DRI and DCM
+├── catalog               product families (financement, caution)
+├── creditcase            the credit dossier + CaseTypePolicies (product × contract)
+├── amortizationschedule  TA upload → preview → persist → trades → CSV/Word → analytics
+├── guarantee             guarantees (held / to collect) with attachments
+├── analysissheet         Fiche d'analyse: typed sections per FA variant + Word export
+├── review                DCM/DRC comments per FA section
+├── workflow              cross-direction lifecycle (BROUILLON → revues → comité)
+├── pv                    procès-verbal, frozen snapshot after the comité
+├── fmp                   fiche de mise en place, extract of the final PV
+├── caution               DCM caution dossiers (SMS/ACF/AFC/PRO), fiche, notification
+├── signatory             bank signatories printed on the documents
+├── notification          in-app notifications
 └── audit                 mutation audit trail (interceptor + admin read API)
 ```
 
-Allowed module dependencies (all through the target's `*ModuleApi`):
-
-```
-amortizationschedule ──► creditcase ──► identity
-        └──────────────────────────────►  identity
-audit    (none — observes requests through the servlet layer)
-```
+Cross-module calls always go through the target's `*ModuleApi` facade or an
+application event (e.g. `CreditCaseDeleted` drives every module's purge listener);
+`ModularityTests` rejects any other dependency and any cycle.
 
 ## 3. The canonical layer shape (identical in every module)
 
