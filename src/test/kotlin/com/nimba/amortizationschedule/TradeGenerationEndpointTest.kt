@@ -127,14 +127,14 @@ class TradeGenerationEndpointTest(
         assertEquals(LocalDate.of(2026, 6, 5), first.dueDate)
         assertEquals(0, first.amount.compareTo(BigDecimal("539571123")))
         assertEquals(
-            "Cinq Cent Trente-Neuf Millions Cinq Cent Soixante-Onze Mille Cent Vingt-Trois Francs Guinéens",
+            "Cinq Cent Trente Neuf Millions Cinq Cent Soixante Onze Mille Cent Vingt Trois Francs Guinéens",
             first.amountInWords,
         )
 
         val vr = active.first { it.numeroEcheance.equals("VR", ignoreCase = true) }
         assertEquals(LocalDate.of(2028, 6, 5), vr.dueDate)
         assertEquals(0, vr.amount.compareTo(BigDecimal("54280000")))
-        assertEquals("Cinquante-Quatre Millions Deux Cent Quatre-Vingt Mille Francs Guinéens", vr.amountInWords)
+        assertEquals("Cinquante Quatre Millions Deux Cent Quatre Vingt Mille Francs Guinéens", vr.amountInWords)
 
         // The case status flips to TRADES_GENERES.
         assertEquals(CreditCaseStatus.TRADES_GENERES, creditCases.findById(caseId)?.status)

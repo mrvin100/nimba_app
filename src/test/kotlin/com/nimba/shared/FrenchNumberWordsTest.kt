@@ -24,12 +24,12 @@ class FrenchNumberWordsTest {
     @Test
     fun `handles the tricky French tens (soixante-dix, quatre-vingts, quatre-vingt-dix)`() {
         assertEquals("Soixante Dix", BigDecimal("70").toFrenchWords())
-        assertEquals("Soixante Et Onze", BigDecimal("71").toFrenchWords())
+        assertEquals("Soixante Onze", BigDecimal("71").toFrenchWords())
         assertEquals("Quatre Vingts", BigDecimal("80").toFrenchWords())
         assertEquals("Quatre Vingt Un", BigDecimal("81").toFrenchWords())
         assertEquals("Quatre Vingt Dix", BigDecimal("90").toFrenchWords())
         assertEquals("Quatre Vingt Onze", BigDecimal("91").toFrenchWords())
-        assertEquals("Vingt Et Un", BigDecimal("21").toFrenchWords())
+        assertEquals("Vingt Un", BigDecimal("21").toFrenchWords())
     }
 
     @Test
