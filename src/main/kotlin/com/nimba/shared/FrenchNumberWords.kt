@@ -3,12 +3,20 @@ package com.nimba.shared
 import java.math.BigDecimal
 
 /**
- * Spells out a whole GNF amount in French, matching the bank's own document
- * convention (each word capitalized, space-separated — "Soixante Seize", not
- * "soixante-seize"): required by both the Caution de Soumission and the
- * Attestation de Capacité Financière templates ("(Deux Cent Trente Huit
- * Millions ... Francs Guinéens)"). Verified by hand against both real
- * reference amounts (238 756 476 and 2 828 096 140) before writing the caller.
+ * Spells out a whole amount in French, following the bank's own documents — the
+ * single spelling every generated document uses (traités, cautions, fiches):
+ *
+ * - each word capitalized and separated by a space, never a hyphen
+ *   ("Trente Neuf", "Quatre Vingt Dix"), as on the caution templates and the
+ *   reference traités;
+ * - no «et» in the compounds ("Vingt Un", "Soixante Onze"), as on the reference
+ *   traités;
+ * - French agreement kept: «cent» and «quatre-vingt» take an «s» when they end
+ *   the number or come before «millions»/«milliards», never before the
+ *   invariable «mille»; «million»/«milliard» take an «s» in the plural.
+ *
+ * Verified against the reference amounts 238 756 476, 2 828 096 140, 539 571 123
+ * and the 24 traités of OC ET FRERES.
  */
 fun BigDecimal.toFrenchWords(): String {
     val amount = this.stripTrailingZeros().toBigInteger().toLong()
@@ -77,14 +85,13 @@ private fun spellTens(
     val tensDigit = n / 10
     val unit = n % 10
     return when (tensDigit) {
-        7 -> if (unit == 1) "soixante-et-${ONES[10 + unit]}" else "soixante-${ONES[10 + unit]}"
+        7 -> "soixante-${ONES[10 + unit]}"
         9 -> "quatre-vingt-${ONES[10 + unit]}"
         8 -> if (unit == 0) (if (plural) "quatre-vingts" else "quatre-vingt") else "quatre-vingt-${ONES[unit]}"
         else -> {
             val base = TENS_WORD[tensDigit]
             when (unit) {
                 0 -> base
-                1 -> "$base-et-un"
                 else -> "$base-${ONES[unit]}"
             }
         }
