@@ -54,9 +54,11 @@ class CreditCaseModuleApiService(
                     contractType = contractType,
                     currency = command.currency,
                     createdBy = command.createdBy,
-                    accountNumber = command.accountNumber?.takeIf { it.isNotBlank() },
+                    accountNumber = command.accountNumber?.trim()?.takeIf { it.isNotEmpty() },
                 ),
             )
+        // A number typed here joins the client's accounts, offered on the next dossier.
+        saved.accountNumber?.let { clients.addAccount(client.id, it) }
         // Let the workflow module initialise the dossier's lifecycle in the same
         // transaction; the creditcase module stays unaware of who consumes this.
         events.publishEvent(CreditCaseCreated(requireNotNull(saved.id)))
@@ -74,7 +76,8 @@ class CreditCaseModuleApiService(
         case.productType = command.productType
         case.contractType = requireValidContractType(command.productType, command.contractType)
         case.currency = command.currency
-        case.accountNumber = command.accountNumber?.takeIf { it.isNotBlank() }
+        case.accountNumber = command.accountNumber?.trim()?.takeIf { it.isNotEmpty() }
+        case.accountNumber?.let { clients.addAccount(client.id, it) }
         case.updatedAt = Instant.now()
         return case.toCreditCaseInfo(client)
     }

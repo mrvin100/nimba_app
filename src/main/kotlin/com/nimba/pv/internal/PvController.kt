@@ -1,5 +1,7 @@
 package com.nimba.pv.internal
 
+import com.nimba.identity.Department
+import com.nimba.identity.IdentityModuleApi
 import com.nimba.pv.PvModuleApi
 import com.nimba.shared.CurrentUser
 import jakarta.validation.Valid
@@ -24,7 +26,24 @@ class PvController(
     private val pvs: PvModuleApi,
     private val docxExport: PvDocxExportService,
     private val currentUser: CurrentUser,
+    private val identity: IdentityModuleApi,
 ) {
+    /**
+     * Who can be named on the PV, so the DCM picks a name instead of typing it:
+     * the président is a comité member, the rapporteur a comité or DCM member.
+     */
+    @GetMapping("/participants")
+    fun participants(
+        @PathVariable caseId: UUID,
+    ): PvParticipantsResponse {
+        val comite = identity.membersOf(Department.COMITE).map { it.fullName }
+        val dcm = identity.membersOf(Department.DCM).map { it.fullName }
+        return PvParticipantsResponse(
+            rapporteurs = (comite + dcm).distinct().sorted(),
+            presidents = comite.distinct().sorted(),
+        )
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
