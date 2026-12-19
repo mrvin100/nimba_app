@@ -45,6 +45,18 @@ class ScheduleFileStorage(
         return target.toString()
     }
 
+    /** The retained original of a schedule version with its extension, or null when it is not on disk. */
+    fun read(
+        creditCaseId: UUID,
+        version: Int,
+    ): Pair<String, ByteArray>? {
+        val directory = Path.of(properties.amortizationScheduleDir, creditCaseId.toString(), "amortization-schedules")
+        return (STORED_EXTENSIONS)
+            .map { directory.resolve("$version.$it") }
+            .firstOrNull { Files.isRegularFile(it) }
+            ?.let { it.fileName.toString().substringAfterLast('.') to Files.readAllBytes(it) }
+    }
+
     /** Removes every retained file of a case (called when the case is deleted). */
     fun deleteAll(creditCaseId: UUID) {
         val root = Path.of(properties.amortizationScheduleDir, creditCaseId.toString())
