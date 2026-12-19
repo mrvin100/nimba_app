@@ -30,7 +30,7 @@ class WorkflowController(
     fun act(
         @PathVariable caseId: UUID,
         @Valid @RequestBody request: WorkflowActionRequest,
-    ): WorkflowStateResponse = workflow.act(caseId, currentUser.id(), request.action, request.comment)
+    ): WorkflowStateResponse = workflow.actFromEndpoint(caseId, currentUser.id(), request.action, request.comment)
 
     @GetMapping("/workflow/queue")
     fun queue(): List<QueueItemResponse> = workflow.queueFor(currentUser.id())

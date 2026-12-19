@@ -93,6 +93,7 @@ class FmpModuleTest(
         creditCases.updateConditionsDeBanque(caseId, UpdateConditionsDeBanqueCommand(tauxInteretPct = BigDecimal("9.5")))
         guarantees.create(CreateGuaranteeCommand(caseId, GuaranteeKind.DETENUE, "Nantissement matériel", dri))
 
+        com.nimba.completeForSubmission(creditCases, guarantees, caseId, dri)
         workflow.act(caseId, dri, WorkflowAction.SUBMIT, null)
         workflow.act(caseId, dcm, WorkflowAction.APPROVE, null)
         workflow.act(caseId, drc, WorkflowAction.APPROVE, null)

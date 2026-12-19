@@ -40,6 +40,7 @@ class ReviewModuleTest(
     @Autowired private val reviewService: ReviewService,
     @Autowired private val workflow: WorkflowModuleApi,
     @Autowired private val creditCases: CreditCaseModuleApi,
+    @Autowired private val guarantees: com.nimba.guarantee.GuaranteeModuleApi,
     @Autowired private val clients: com.nimba.client.ClientModuleApi,
     @Autowired private val analysisSheets: AnalysisSheetModuleApi,
     @Autowired private val schedules: AmortizationScheduleRepository,
@@ -80,6 +81,7 @@ class ReviewModuleTest(
         schedules.saveAndFlush(AmortizationSchedule(caseId, 1, "echeancier.csv", dri).apply { addLine(line) })
         analysisSheets.create(CreateAnalysisSheetCommand(caseId, dri))
         analysisSheets.publish(caseId)
+        com.nimba.completeForSubmission(creditCases, guarantees, caseId, dri)
         workflow.act(caseId, dri, WorkflowAction.SUBMIT, null)
         return caseId
     }

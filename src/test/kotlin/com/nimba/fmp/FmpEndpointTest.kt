@@ -40,6 +40,7 @@ class FmpEndpointTest(
     @Autowired private val users: UserRepository,
     @Autowired private val passwordEncoder: PasswordEncoder,
     @Autowired private val creditCases: CreditCaseModuleApi,
+    @Autowired private val guarantees: com.nimba.guarantee.GuaranteeModuleApi,
     @Autowired private val clients: com.nimba.client.ClientModuleApi,
     @Autowired private val analysisSheets: AnalysisSheetModuleApi,
     @Autowired private val schedules: AmortizationScheduleRepository,
@@ -123,6 +124,7 @@ class FmpEndpointTest(
         val drc = member("fmphttp-drc-${UUID.randomUUID()}@banque.test", Department.DRC)
         val comite1 = member("fmphttp-comite1-${UUID.randomUUID()}@banque.test", Department.COMITE)
         val comite2 = member("fmphttp-comite2-${UUID.randomUUID()}@banque.test", Department.COMITE)
+        com.nimba.completeForSubmission(creditCases, guarantees, caseId, driId)
         workflow.act(caseId, driId, WorkflowAction.SUBMIT, null)
         workflow.act(caseId, dcm, WorkflowAction.APPROVE, null)
         workflow.act(caseId, drc, WorkflowAction.APPROVE, null)

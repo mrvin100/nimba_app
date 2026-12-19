@@ -51,7 +51,7 @@ class TradeGenerationService(
             schedules.findFirstByCreditCaseIdOrderByVersionNumberDesc(creditCaseId)
                 ?: throw ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Aucun tableau d'amortissement n'a été téléversé pour ce dossier. Téléversez-en un avant de générer les trades.",
+                    "Aucun tableau d'amortissement n'a été téléversé pour ce dossier. Téléversez-en un avant de générer les traités.",
                 )
 
         // Supersede any currently active trades so only this generation stays active.

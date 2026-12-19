@@ -36,6 +36,7 @@ class WorkflowEndpointTest(
     @Autowired private val users: UserRepository,
     @Autowired private val passwordEncoder: PasswordEncoder,
     @Autowired private val creditCases: CreditCaseModuleApi,
+    @Autowired private val guarantees: com.nimba.guarantee.GuaranteeModuleApi,
     @Autowired private val clients: com.nimba.client.ClientModuleApi,
     @Autowired private val analysisSheets: AnalysisSheetModuleApi,
     @Autowired private val schedules: AmortizationScheduleRepository,
@@ -112,11 +113,12 @@ class WorkflowEndpointTest(
         schedules.saveAndFlush(AmortizationSchedule(caseId, 1, "echeancier.csv", driId).apply { addLine(line) })
         analysisSheets.create(CreateAnalysisSheetCommand(caseId, driId))
         analysisSheets.publish(caseId)
+        com.nimba.completeForSubmission(creditCases, guarantees, caseId, driId)
         return caseId
     }
 
     @Test
-    fun `DRI submits, DCM approves, and the timeline reflects both`() {
+    fun `DRI submits, and the DCM verdict can only come from the FA review`() {
         val driId = member("http-dri@banque.test", Department.DRI)
         member("http-dcm@banque.test", Department.DCM)
         val caseId = submittedDossier(driId)
@@ -131,12 +133,29 @@ class WorkflowEndpointTest(
         assertEquals(200, get(dcm, "/credit-cases/$caseId").statusCode())
 
         val approve = post(dcm, "/credit-cases/$caseId/workflow/actions", """{"action":"APPROVE","comment":"OK"}""")
-        assertEquals(200, approve.statusCode(), approve.body())
-        assertContains(approve.body(), "EN_REVUE_DRC")
+        assertEquals(409, approve.statusCode(), approve.body())
+        assertContains(approve.body(), "Terminer la revue")
 
         val state = get(dcm, "/credit-cases/$caseId/workflow")
         assertContains(state.body(), "SUBMIT")
-        assertContains(state.body(), "APPROVE")
+        assertContains(state.body(), "\"availableActions\":[]")
+        assertContains(state.body(), "Terminer la revue")
+    }
+
+    @Test
+    fun `an incomplete dossier cannot be submitted and the state lists what is missing`() {
+        val driId = member("http-dri4@banque.test", Department.DRI)
+        val caseId = submittedDossier(driId)
+        guarantees.listByCase(caseId).forEach { guarantees.delete(it.id) }
+        val dri = clientFor("http-dri4@banque.test")
+
+        val state = get(dri, "/credit-cases/$caseId/workflow")
+        assertContains(state.body(), "\"missingItems\":[\"au moins une garantie\"]")
+        assertContains(state.body(), "\"availableActions\":[]")
+
+        val submit = post(dri, "/credit-cases/$caseId/workflow/actions", """{"action":"SUBMIT"}""")
+        assertEquals(409, submit.statusCode(), submit.body())
+        assertContains(submit.body(), "au moins une garantie")
     }
 
     @Test
