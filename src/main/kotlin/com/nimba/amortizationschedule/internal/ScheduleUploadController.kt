@@ -39,6 +39,7 @@ class ScheduleUploadController(
         @RequestParam(required = false) ordinaryOffsetMonths: Int?,
         @RequestParam(required = false) vrOffsetMonths: Int?,
         @RequestParam(required = false) fixedDayOfMonth: Int?,
+        @RequestParam(required = false) sheet: String?,
     ): UploadResponse {
         val ordinary = requireInRange(ordinaryOffsetMonths ?: 1, 0, 6, "ordinaryOffsetMonths")
         val vr = requireInRange(vrOffsetMonths ?: 2, 0, 6, "vrOffsetMonths")
@@ -52,6 +53,7 @@ class ScheduleUploadController(
                 ordinaryOffsetMonths = ordinary,
                 vrOffsetMonths = vr,
                 fixedDayOfMonth = day,
+                sheet = sheet?.takeIf { it.isNotBlank() },
             )
         return saved.toUploadResponse()
     }

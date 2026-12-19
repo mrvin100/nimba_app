@@ -143,14 +143,22 @@ class AmortizationScheduleCsvParserTest {
     }
 
     @Test
-    fun `reports a clear error for content that is neither UTF-8 nor Windows-1252`() {
-        // 0x81 is undefined in both UTF-8 and Windows-1252 (the legacy Excel fallback),
-        // so this is genuinely unreadable rather than just an older export.
-        val bytes = "$header\n".toByteArray(Charsets.UTF_8) + byteArrayOf(0x81.toByte())
+    fun `reads a byte that is neither UTF-8 nor Windows-1252 through the MS-DOS codepage`() {
+        // 0x81 is undefined in both UTF-8 and Windows-1252, but it is "ü" in the OEM
+        // codepage 850 that Excel's "CSV (MS-DOS)" export writes: the file is read.
+        val bytes = "$header\n".toByteArray(Charsets.UTF_8) + ordinaryRow("1").toByteArray(Charsets.UTF_8) + byteArrayOf(0x81.toByte())
 
         val result = parser.parse(bytes.inputStream())
 
-        assertTrue(result.errors.any { it.message.contains("UTF-8") }, "${result.errors}")
+        // Decoded rather than rejected: the stray character is then reported on its cell.
+        assertEquals("OEM 850 (MS-DOS)", result.source?.encoding)
+        assertTrue(
+            result.errors
+                .single()
+                .message
+                .contains("5000ü"),
+            "${result.errors}",
+        )
     }
 
     @Test

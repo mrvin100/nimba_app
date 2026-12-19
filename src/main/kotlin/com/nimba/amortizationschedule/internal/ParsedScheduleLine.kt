@@ -40,6 +40,8 @@ data class ParseResult(
     val lines: List<ParsedScheduleLine>,
     val errors: List<ScheduleError>,
     val fatal: Boolean = false,
+    /** How the file was understood (format, encoding, delimiter, sheet); null when it could not be read at all. */
+    val source: ScheduleSourceInfo? = null,
 ) {
     val hasErrors: Boolean get() = errors.isNotEmpty()
 }

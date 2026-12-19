@@ -5,7 +5,6 @@ import com.nimba.creditcase.getOrThrow
 import com.nimba.shared.CurrentUser
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.io.ByteArrayInputStream
 import java.util.UUID
 
 /**
@@ -32,10 +31,11 @@ class ScheduleUploadService(
         ordinaryOffsetMonths: Int,
         vrOffsetMonths: Int,
         fixedDayOfMonth: Int,
+        sheet: String? = null,
     ): AmortizationSchedule {
         creditCases.getOrThrow(creditCaseId)
 
-        val result = validation.validate(ByteArrayInputStream(bytes))
+        val result = validation.validate(bytes, sheet)
         if (!result.valid) {
             throw ScheduleValidationException(result.errors.map { it.toDto() })
         }
@@ -54,7 +54,7 @@ class ScheduleUploadService(
         result.lines.forEach { schedule.addLine(it.toEntity()) }
         val saved = schedules.save(schedule)
 
-        fileStorage.store(creditCaseId, nextVersion, bytes)
+        fileStorage.store(creditCaseId, nextVersion, bytes, originalFilename)
         return saved
     }
 }

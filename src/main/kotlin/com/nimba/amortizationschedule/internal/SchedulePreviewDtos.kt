@@ -37,7 +37,39 @@ data class PreviewResponse(
     val lines: List<PreviewLineDto>,
     val errors: List<ScheduleErrorDto>,
     val totalLoyerTtcExcludingVr: BigDecimal,
+    /** How the file was read, so the analyst can check it (null if unreadable). */
+    val source: ScheduleSourceDto? = null,
 )
+
+/**
+ * What the parser detected: [format] label ("CSV", "Classeur Excel (.xlsx)"…),
+ * text [encoding] and column [delimiter] for CSV/text files, and for a workbook
+ * the [sheet] that was read among [sheets] — the frontend offers the others.
+ */
+data class ScheduleSourceDto(
+    val format: String,
+    val encoding: String?,
+    val delimiter: String?,
+    val sheet: String?,
+    val sheets: List<String>,
+)
+
+internal fun ScheduleSourceInfo.toDto() =
+    ScheduleSourceDto(
+        format = format.label,
+        encoding = encoding,
+        delimiter =
+            when (delimiter) {
+                null -> null
+                '\t' -> "tabulation"
+                ';' -> "point-virgule"
+                ',' -> "virgule"
+                '|' -> "barre verticale"
+                else -> delimiter.toString()
+            },
+        sheet = sheet,
+        sheets = sheets,
+    )
 
 internal fun ParsedScheduleLine.toPreviewDto() =
     PreviewLineDto(
@@ -65,4 +97,5 @@ internal fun ScheduleValidation.toPreviewResponse() =
         lines = lines.map { it.toPreviewDto() },
         errors = errors.map { it.toDto() },
         totalLoyerTtcExcludingVr = totalLoyerTtcExcludingVr,
+        source = source?.toDto(),
     )
