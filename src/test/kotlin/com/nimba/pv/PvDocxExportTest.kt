@@ -107,6 +107,7 @@ class PvDocxExportTest(
         analysisSheets.updateSection(caseId, FaSectionKey.CONCLUSION_POINTS_FAIBLES, "Repose sur son promoteur")
         analysisSheets.publish(caseId)
 
+        com.nimba.completeForSubmission(creditCases, guarantees, caseId, dri)
         workflow.act(caseId, dri, WorkflowAction.SUBMIT, null)
         workflow.act(caseId, dcm, WorkflowAction.APPROVE, null)
         workflow.act(caseId, drc, WorkflowAction.APPROVE, null)

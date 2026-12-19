@@ -1,9 +1,11 @@
 package com.nimba.workflow.internal
 
+import com.nimba.amortizationschedule.AmortizationScheduleModuleApi
 import com.nimba.analysissheet.AnalysisSheetModuleApi
 import com.nimba.analysissheet.AnalysisSheetStatus
 import com.nimba.creditcase.CreditCaseModuleApi
 import com.nimba.creditcase.getOrThrow
+import com.nimba.guarantee.GuaranteeModuleApi
 import com.nimba.identity.Department
 import com.nimba.identity.IdentityModuleApi
 import com.nimba.notification.NotificationModuleApi
@@ -20,9 +22,14 @@ import java.util.UUID
 /**
  * The dossier lifecycle state machine (design §3). It is the ONLY writer of workflow
  * state: a transition validates the dossier's current status, the caller's direction
- * and any preconditions (FA published to submit, two distinct comité approvals), then
- * records an immutable [WorkflowEvent]. Any return to the DRI clears the comité
- * approvals and reopens the FA, so a changed dossier re-earns the full review chain.
+ * and any preconditions (a complete dossier to submit or to send to the comité, two
+ * distinct comité approvals), then records an immutable [WorkflowEvent]. Any return
+ * to the DRI clears the comité approvals and reopens the FA, so a changed dossier
+ * re-earns the full review chain.
+ *
+ * The DCM and DRC reviews have a single way in: the verdict given when the reviewer
+ * ends their review of the FA (review module, through [act]). The HTTP endpoint goes
+ * through [actFromEndpoint], which refuses those two stages.
  */
 @Service
 class WorkflowService(
@@ -32,9 +39,19 @@ class WorkflowService(
     private val analysisSheets: AnalysisSheetModuleApi,
     private val identity: IdentityModuleApi,
     private val notifications: NotificationModuleApi,
+    private val schedules: AmortizationScheduleModuleApi,
+    private val guarantees: GuaranteeModuleApi,
 ) {
     private companion object {
         const val COMITE_APPROVALS_REQUIRED = 2
+        const val REVIEW_VERDICT_HINT =
+            "Rendez votre verdict depuis la fiche d'analyse, avec « Terminer la revue »."
+        val REVIEW_STAGES = setOf(WorkflowStatus.EN_REVUE_DCM, WorkflowStatus.EN_REVUE_DRC)
+        val DRI_EDITING_STATUSES =
+            setOf(WorkflowStatus.BROUILLON, WorkflowStatus.CORRECTIONS_DRI, WorkflowStatus.A_COMPLETER)
+
+        /** Statuses whose next step needs a complete dossier: the DRI's submission and the envoi comité. */
+        val COMPLETENESS_GATED = DRI_EDITING_STATUSES + WorkflowStatus.EN_VERIFICATION_DCM
     }
 
     @Transactional
@@ -58,6 +75,45 @@ class WorkflowService(
         val workflow = requireWorkflow(creditCaseId)
         return workflow.toState(callerId, identity.departmentsOf(callerId))
     }
+
+    /**
+     * The HTTP entry point. Same as [act], except that the DCM and DRC review stages
+     * are refused: their verdict is given from the FA review, so a dossier is never
+     * approved without the reviewer going through the sheet.
+     */
+    @Transactional
+    fun actFromEndpoint(
+        creditCaseId: UUID,
+        callerId: UUID,
+        action: WorkflowAction,
+        comment: String?,
+    ): WorkflowStateResponse {
+        val status = requireWorkflow(creditCaseId).status
+        if (status in REVIEW_STAGES) {
+            if (reviewDepartment(status) !in identity.departmentsOf(callerId)) {
+                throw ResponseStatusException(HttpStatus.FORBIDDEN, "Vous n'appartenez pas à la direction en charge de cette étape")
+            }
+            throw conflict(REVIEW_VERDICT_HINT)
+        }
+        return act(creditCaseId, callerId, action, comment)
+    }
+
+    /**
+     * What is still missing before the dossier can be submitted or sent to the
+     * comité, in the words the screens show. Empty when the dossier is complete.
+     */
+    @Transactional(readOnly = true)
+    fun missingItems(creditCaseId: UUID): List<String> =
+        buildList {
+            if (!schedules.hasScheduleForCase(creditCaseId)) add("le tableau d'amortissement importé")
+            if (creditCases.findById(creditCaseId)?.conditionsDeBanque?.tauxInteretPct == null) {
+                add("le taux d'intérêt dans les conditions de banque")
+            }
+            if (guarantees.listByCase(creditCaseId).isEmpty()) add("au moins une garantie")
+            if (analysisSheets.findByCase(creditCaseId)?.status != AnalysisSheetStatus.PUBLISHED) {
+                add("la fiche d'analyse publiée")
+            }
+        }
 
     @Transactional
     fun act(
@@ -229,12 +285,12 @@ class WorkflowService(
     ): WorkflowStatus =
         when (action) {
             WorkflowAction.SUBMIT -> {
-                requirePublishedFa(workflow.creditCaseId)
+                requireComplete(workflow.creditCaseId)
                 WorkflowStatus.EN_REVUE_DCM
             }
 
             WorkflowAction.SUBMIT_CORRECTIONS -> {
-                requirePublishedFa(workflow.creditCaseId)
+                requireComplete(workflow.creditCaseId)
                 WorkflowStatus.EN_VERIFICATION_DCM
             }
 
@@ -271,7 +327,10 @@ class WorkflowService(
 
             WorkflowAction.REQUEST_COMPLETION -> returnToDri(workflow, WorkflowStatus.A_COMPLETER)
 
-            WorkflowAction.SEND_TO_COMITE -> WorkflowStatus.PRET_POUR_COMITE
+            WorkflowAction.SEND_TO_COMITE -> {
+                requireComplete(workflow.creditCaseId)
+                WorkflowStatus.PRET_POUR_COMITE
+            }
 
             WorkflowAction.REJECT -> {
                 // The comité's rejection sends the dossier to the DCM, who
@@ -286,9 +345,10 @@ class WorkflowService(
             }
         }
 
-    private fun requirePublishedFa(creditCaseId: UUID) {
-        if (analysisSheets.findByCase(creditCaseId)?.status != AnalysisSheetStatus.PUBLISHED) {
-            throw conflict("La fiche d'analyse doit être publiée avant de soumettre le dossier à la revue")
+    private fun requireComplete(creditCaseId: UUID) {
+        val missing = missingItems(creditCaseId)
+        if (missing.isNotEmpty()) {
+            throw conflict("Le dossier est incomplet. Il manque ${missing.joinToString(", ")}.")
         }
     }
 
@@ -329,14 +389,16 @@ class WorkflowService(
             }
         val expected = reviewDepartment(status)
         val actionable = expected != null && expected in callerDepartments
-        val available = if (actionable) availableActions(callerId) else emptyList()
-        val driEditingStatuses =
-            setOf(WorkflowStatus.BROUILLON, WorkflowStatus.CORRECTIONS_DRI, WorkflowStatus.A_COMPLETER)
+        val missing = if (status in COMPLETENESS_GATED) missingItems(creditCaseId) else emptyList()
+        val available = if (actionable) availableActions(callerId, missing.isEmpty()) else emptyList()
         val hint =
-            if (actionable && status in driEditingStatuses && available.isEmpty()) {
-                "Publiez la fiche d'analyse pour pouvoir soumettre le dossier à la revue."
-            } else {
-                null
+            when {
+                !actionable -> null
+                status in REVIEW_STAGES -> REVIEW_VERDICT_HINT
+                missing.isEmpty() -> null
+                status == WorkflowStatus.EN_VERIFICATION_DCM ->
+                    "Avant l'envoi au comité, il manque ${missing.joinToString(", ")}."
+                else -> "Avant de soumettre le dossier, il manque ${missing.joinToString(", ")}."
             }
         return WorkflowStateResponse(
             creditCaseId = creditCaseId,
@@ -345,28 +407,27 @@ class WorkflowService(
             comiteApprovals = comiteApprovers.size,
             comiteApprovalsRequired = COMITE_APPROVALS_REQUIRED,
             hint = hint,
+            missingItems = missing,
             timeline = timeline,
         )
     }
 
-    private fun CaseWorkflow.availableActions(callerId: UUID): List<WorkflowAction> =
+    private fun CaseWorkflow.availableActions(
+        callerId: UUID,
+        complete: Boolean,
+    ): List<WorkflowAction> =
         when (status) {
-            WorkflowStatus.BROUILLON ->
-                if (analysisSheets.findByCase(creditCaseId)?.status == AnalysisSheetStatus.PUBLISHED) {
-                    listOf(WorkflowAction.SUBMIT)
-                } else {
-                    emptyList()
-                }
+            WorkflowStatus.BROUILLON -> if (complete) listOf(WorkflowAction.SUBMIT) else emptyList()
             WorkflowStatus.CORRECTIONS_DRI, WorkflowStatus.A_COMPLETER ->
-                if (analysisSheets.findByCase(creditCaseId)?.status == AnalysisSheetStatus.PUBLISHED) {
-                    listOf(WorkflowAction.SUBMIT_CORRECTIONS)
-                } else {
-                    emptyList()
-                }
-            WorkflowStatus.EN_REVUE_DCM, WorkflowStatus.EN_REVUE_DRC ->
-                listOf(WorkflowAction.APPROVE, WorkflowAction.REQUEST_CHANGES)
+                if (complete) listOf(WorkflowAction.SUBMIT_CORRECTIONS) else emptyList()
+            // The verdict is given from the FA review ("Terminer la revue"), never from here.
+            WorkflowStatus.EN_REVUE_DCM, WorkflowStatus.EN_REVUE_DRC -> emptyList()
             WorkflowStatus.EN_VERIFICATION_DCM ->
-                listOf(WorkflowAction.SEND_TO_COMITE, WorkflowAction.REQUEST_CHANGES)
+                if (complete) {
+                    listOf(WorkflowAction.SEND_TO_COMITE, WorkflowAction.REQUEST_CHANGES)
+                } else {
+                    listOf(WorkflowAction.REQUEST_CHANGES)
+                }
             WorkflowStatus.PRET_POUR_COMITE ->
                 if (callerId in comiteApprovers) {
                     emptyList()

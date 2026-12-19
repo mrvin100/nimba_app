@@ -39,6 +39,7 @@ class CaseSettingsTest(
     @Autowired private val settings: CaseSettingsController,
     @Autowired private val workflow: WorkflowService,
     @Autowired private val creditCases: CreditCaseModuleApi,
+    @Autowired private val guarantees: com.nimba.guarantee.GuaranteeModuleApi,
     @Autowired private val clients: com.nimba.client.ClientModuleApi,
     @Autowired private val analysisSheets: AnalysisSheetModuleApi,
     @Autowired private val schedules: AmortizationScheduleRepository,
@@ -99,6 +100,7 @@ class CaseSettingsTest(
     fun `critical actions are refused once the dossier left BROUILLON`() {
         val (caseId, dri) = preparedCase()
         analysisSheets.publish(caseId)
+        com.nimba.completeForSubmission(creditCases, guarantees, caseId, dri)
         workflow.act(caseId, dri, WorkflowAction.SUBMIT, null)
 
         val error =

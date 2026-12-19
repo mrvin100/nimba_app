@@ -97,6 +97,7 @@ class FmpDocxExportTest(
             CreateGuaranteeCommand(caseId, GuaranteeKind.A_RECUEILLIR, "Lettre de domiciliation irrévocable", dri),
         )
 
+        com.nimba.completeForSubmission(creditCases, guarantees, caseId, dri)
         workflow.act(caseId, dri, WorkflowAction.SUBMIT, null)
         workflow.act(caseId, dcm, WorkflowAction.APPROVE, null)
         workflow.act(caseId, drc, WorkflowAction.APPROVE, null)

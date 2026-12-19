@@ -27,6 +27,11 @@ data class WorkflowStateResponse(
     val comiteApprovalsRequired: Int,
     /** A short explanation when the caller's expected action is blocked (e.g. FA not published). */
     val hint: String?,
+    /**
+     * What the dossier still lacks before it can be submitted or sent to the comité
+     * (empty when complete, and outside those two steps).
+     */
+    val missingItems: List<String>,
     val timeline: List<WorkflowEventResponse>,
 )
 

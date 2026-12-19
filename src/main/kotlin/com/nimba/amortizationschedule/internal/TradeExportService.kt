@@ -36,7 +36,7 @@ class TradeExportService(
             creditCases.getOrThrow(creditCaseId)
         val active = trades.findByCreditCaseIdAndActiveIsTrueOrderByDueDateAsc(creditCaseId)
         if (active.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Aucun trade actif à exporter pour ce dossier.")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Aucun traité actif à exporter pour ce dossier.")
         }
         val version =
             schedules.findById(active.first().scheduleId).orElse(null)?.versionNumber ?: 0
@@ -57,7 +57,7 @@ class TradeExportService(
                 .append("\r\n")
         }
 
-        val filename = "trades-${case.caseNumber}-v$version.csv"
+        val filename = "traites-${case.caseNumber}-v$version.csv"
         // Prepend the UTF-8 BOM as bytes so a spreadsheet opens the accented words correctly.
         val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
         return TradeExport(filename, bom + builder.toString().toByteArray(Charsets.UTF_8))

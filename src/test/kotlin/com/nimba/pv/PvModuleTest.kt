@@ -109,12 +109,19 @@ class PvModuleTest(
         }
         analysisSheets.publish(caseId)
 
+        com.nimba.completeForSubmission(creditCases, guarantees, caseId, dri)
         workflow.act(caseId, dri, WorkflowAction.SUBMIT, null)
         workflow.act(caseId, dcm, WorkflowAction.APPROVE, null)
         workflow.act(caseId, drc, WorkflowAction.APPROVE, null)
         workflow.act(caseId, dcm, WorkflowAction.SEND_TO_COMITE, null)
         workflow.act(caseId, comite1, WorkflowAction.APPROVE, null)
         workflow.act(caseId, comite2, WorkflowAction.APPROVE, null)
+        if (!withIdentityAndConditions) {
+            // Submission needs a rate and a guarantee; take them back off once the
+            // comité approved, so the PV snapshot sees a dossier with neither.
+            guarantees.listByCase(caseId).forEach { guarantees.delete(it.id) }
+            creditCases.updateConditionsDeBanque(caseId, UpdateConditionsDeBanqueCommand())
+        }
         return caseId
     }
 

@@ -80,7 +80,7 @@ class TradeDocxExportService(
         val case = creditCases.getOrThrow(creditCaseId)
         val active = trades.findByCreditCaseIdAndActiveIsTrueOrderByDueDateAsc(creditCaseId)
         if (active.isEmpty()) {
-            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Aucun trade actif à exporter pour ce dossier.")
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Aucun traité actif à exporter pour ce dossier.")
         }
         val version = schedules.findById(active.first().scheduleId).orElse(null)?.versionNumber ?: 0
         // The acceptance line carries the signature date: the day the document is
