@@ -87,3 +87,9 @@ internal fun PvInfo.toResponse(): PvResponse =
         finalizedAt = finalizedAt,
         snapshot = snapshot,
     )
+
+/** The names the DCM can pick for the PV's rapporteur and président. */
+data class PvParticipantsResponse(
+    val rapporteurs: List<String>,
+    val presidents: List<String>,
+)

@@ -32,6 +32,7 @@ import java.time.LocalDate
 import java.util.UUID
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @Import(TestcontainersConfiguration::class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -181,6 +182,24 @@ class PvEndpointTest(
 
         val lockedEdit = put(dcm, "/credit-cases/$caseId/pv", """{"seanceDate":"2026-07-15","debats":[]}""")
         assertEquals(409, lockedEdit.statusCode())
+    }
+
+    @Test
+    fun `the PV offers comite members as president and comite or DCM members as rapporteur`() {
+        val dcmEmail = "pv-part-dcm@banque.test"
+        member(dcmEmail, Department.DCM)
+        member("pv-part-comite@banque.test", Department.COMITE)
+        val caseId = approvedDossier(member("pv-part-dri@banque.test", Department.DRI))
+        val dcm = clientFor(dcmEmail)
+
+        val participants = get(dcm, "/credit-cases/$caseId/pv/participants")
+        assertEquals(200, participants.statusCode(), participants.body())
+        val presidents = participants.body().substringAfter("\"presidents\"")
+        val rapporteurs = participants.body().substringAfter("\"rapporteurs\"").substringBefore("\"presidents\"")
+        assertContains(presidents, "pv-part-comite")
+        assertContains(rapporteurs, "pv-part-comite")
+        assertContains(rapporteurs, "pv-part-dcm")
+        assertTrue(!presidents.contains("pv-part-dcm"), "a DCM member is not offered as président")
     }
 
     @Test

@@ -203,3 +203,10 @@ internal fun ClientInfo.toSummaryResponse(): ClientSummaryResponse =
         raisonSociale = raisonSociale,
         agence = agence,
     )
+
+/** An account number to add to a client's list. */
+data class ClientAccountRequest(
+    @field:NotBlank(message = "Indiquez le numéro de compte")
+    @field:Size(max = 50, message = "50 caractères maximum")
+    val numero: String,
+)

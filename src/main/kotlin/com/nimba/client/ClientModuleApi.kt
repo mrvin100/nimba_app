@@ -36,6 +36,29 @@ interface ClientModuleApi {
 
     /** Pages through every client, newest first. */
     fun list(pageable: Pageable): Page<ClientInfo>
+
+    /** The client's account numbers, oldest first; 404 if the client is unknown. */
+    fun accounts(clientId: UUID): List<String>
+
+    /**
+     * Adds an account number to the client (trimmed; nothing happens when it is
+     * blank or already there) and returns the updated list; 404 if unknown. Credit
+     * cases and caution dossiers call it with the number they are opened against,
+     * so a number typed once is offered from then on.
+     */
+    fun addAccount(
+        clientId: UUID,
+        numero: String,
+    ): List<String>
+
+    /**
+     * Removes an account number from the client's list and returns the updated
+     * list. Dossiers already opened against it keep their own copy.
+     */
+    fun removeAccount(
+        clientId: UUID,
+        numero: String,
+    ): List<String>
 }
 
 /**

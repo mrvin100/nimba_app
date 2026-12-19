@@ -77,6 +77,7 @@ class CautionModuleApiService(
                     },
                 )
             }
+        rememberAccount(client.id, command.content)
         return caution.toInfo(objectMapper)
     }
 
@@ -128,7 +129,16 @@ class CautionModuleApiService(
                     },
                 )
             }
+        rememberAccount(client.id, command.content)
         return dossier.toInfo(objectMapper)
+    }
+
+    /** A number typed on a dossier joins the client's accounts, offered on the next one. */
+    private fun rememberAccount(
+        clientId: UUID,
+        content: Map<String, String>,
+    ) {
+        content["numeroCompte"]?.takeIf { it.isNotBlank() }?.let { clients.addAccount(clientId, it) }
     }
 
     /** Surfaces a duplicate-sequence-within-series save as a clean 409 instead of a raw constraint-violation 500. */
@@ -153,6 +163,7 @@ class CautionModuleApiService(
         val dossier = requireDossier(id)
         assertWritable(dossier)
         dossier.contentJson = objectMapper.writeValueAsString(content)
+        rememberAccount(dossier.clientId, content)
         // An amendment re-issues the companions: bump the version they carry.
         dossier.version += 1
         dossier.updatedAt = Instant.now()

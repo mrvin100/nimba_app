@@ -19,6 +19,7 @@ import java.util.UUID
 @Service
 class ClientModuleApiService(
     private val clients: ClientRepository,
+    private val accounts: ClientAccountRepository,
     private val events: ApplicationEventPublisher,
 ) : ClientModuleApi {
     @Transactional
@@ -116,6 +117,39 @@ class ClientModuleApiService(
 
     @Transactional(readOnly = true)
     override fun list(pageable: Pageable): Page<ClientInfo> = clients.findAll(pageable).map { it.toInfo() }
+
+    @Transactional(readOnly = true)
+    override fun accounts(clientId: UUID): List<String> {
+        requireClient(clientId)
+        return accounts.findByClientIdOrderByCreatedAtAsc(clientId).map { it.numero }
+    }
+
+    @Transactional
+    override fun addAccount(
+        clientId: UUID,
+        numero: String,
+    ): List<String> {
+        requireClient(clientId)
+        val trimmed = numero.trim()
+        if (trimmed.isNotEmpty() && accounts.findByClientIdAndNumero(clientId, trimmed) == null) {
+            accounts.saveAndFlush(ClientAccount(clientId, trimmed))
+        }
+        return accounts.findByClientIdOrderByCreatedAtAsc(clientId).map { it.numero }
+    }
+
+    @Transactional
+    override fun removeAccount(
+        clientId: UUID,
+        numero: String,
+    ): List<String> {
+        requireClient(clientId)
+        accounts.findByClientIdAndNumero(clientId, numero.trim())?.let { accounts.delete(it) }
+        return accounts.findByClientIdOrderByCreatedAtAsc(clientId).map { it.numero }
+    }
+
+    private fun requireClient(clientId: UUID) {
+        if (!clients.existsById(clientId)) throw ResponseStatusException(HttpStatus.NOT_FOUND, "Client introuvable")
+    }
 }
 
 private fun Client.toInfo(): ClientInfo =
