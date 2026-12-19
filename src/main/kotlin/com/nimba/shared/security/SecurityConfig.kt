@@ -164,6 +164,9 @@ class SecurityConfig(
                 // otherwise a DCM/DRC submit falls through to hasRole("DRI_MEMBER")
                 // and gets a flat 403 before reaching the controller.
                 it.requestMatchers("$base/credit-cases/*/review/**").hasAnyRole(*REVIEW_ROLES)
+                // The DRC scores a dossier (lot 9); every review direction reads the scores
+                // through the GET rule below.
+                it.requestMatchers(HttpMethod.POST, "$base/credit-cases/*/drc-scores").hasRole("DRC_MEMBER")
                 // Reading a dossier and its documents is open to every review direction
                 // (reviewers must see the TA, FA and timeline they are judging). Only
                 // the DRI mutates the dossier's constitution.
