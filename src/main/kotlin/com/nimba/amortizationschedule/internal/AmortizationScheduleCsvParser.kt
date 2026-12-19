@@ -1,16 +1,9 @@
 package com.nimba.amortizationschedule.internal
 
-import org.apache.commons.csv.CSVFormat
-import org.apache.commons.csv.CSVRecord
 import org.springframework.stereotype.Component
 import java.io.InputStream
-import java.io.StringReader
 import java.math.BigDecimal
-import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
-import java.nio.charset.Charset
-import java.nio.charset.CodingErrorAction
-import java.nio.charset.StandardCharsets
 import java.text.Normalizer
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -18,32 +11,25 @@ import java.time.format.ResolverStyle
 import java.time.temporal.ChronoUnit
 
 /**
- * Reads a raw amortization-schedule CSV and produces a [ParseResult]: the typed,
+ * Reads a raw amortization-schedule file and produces a [ParseResult]: the typed,
  * structurally valid lines plus a list of errors, each tied to its file line and
  * described for a non-technical analyst.
  *
- * It is tolerant of what analysts actually export from Excel while keeping data
- * integrity: the delimiter (';', ',', tab or '|'), a leading block of parameter rows above the
- * table, French or snake_case column headers, and a trailing TOTAL row are all
- * accepted. Ambiguous formats are resolved deterministically — the date format
- * (dd/MM vs MM/dd) is chosen as the one giving a coherent monthly progression, and
- * thousands separators are stripped only when unambiguous — so a value is never
- * silently mis-read. Cross-field arithmetic consistency remains a separate concern
+ * The file can be any CSV or text export Excel 2013–2019 writes, or the workbook
+ * itself (.xlsx, .xls): [ScheduleTableReader] reduces it to rows, settling the
+ * encoding, the delimiter and the sheet by looking for this parser's header. From
+ * there it is tolerant of what analysts actually export while keeping data
+ * integrity: a leading block of parameter rows above the table, French or
+ * snake_case column headers, and a trailing TOTAL row are all accepted. Ambiguous
+ * formats are resolved deterministically — the date format (dd/MM vs MM/dd) is
+ * chosen as the one giving a coherent monthly progression, and thousands
+ * separators are stripped only when unambiguous — so a value is never silently
+ * mis-read. Cross-field arithmetic consistency remains a separate concern
  * (NIMBA-16).
- *
- * The file is expected to be UTF-8 (with or without a BOM), the encoding of every
- * modern "CSV UTF-8" export. Older Excel versions instead save "CSV (comma
- * delimited)" / "CSV (délimité par des virgules)" in the machine's ANSI codepage —
- * Windows-1252 for a French/Western-European install — which only differs from
- * UTF-8 once an accented character appears. When strict UTF-8 decoding fails, the
- * same bytes are retried as Windows-1252 before the file is rejected, so analysts on
- * an older Excel are not forced to re-save their export to upload it.
  */
 @Component
 class AmortizationScheduleCsvParser {
     companion object {
-        private val LEGACY_EXCEL_CHARSET: Charset = Charset.forName("windows-1252")
-
         // Internal column -> accepted header spellings (compared after normalisation:
         // lower-case, accents removed, non-alphanumerics dropped).
         private val COLUMN_ALIASES: Map<String, Set<String>> =
@@ -71,8 +57,6 @@ class AmortizationScheduleCsvParser {
                 // ISO dates, as an Excel date cell is written by some exports and tools.
                 DateTimeFormatter.ofPattern("uuuu-M-d").withResolverStyle(ResolverStyle.STRICT),
             )
-        private val DELIMITER_CANDIDATES = listOf(';', ',', '\t', '|')
-        private const val DELIMITER_SAMPLE_LINES = 40
         private val CANONICAL_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT)
         private val POSITIVE_INTEGER = Regex("""\d+""")
 
@@ -83,17 +67,44 @@ class AmortizationScheduleCsvParser {
                 .replace(Regex("[^a-z0-9]"), "")
     }
 
-    fun parse(input: InputStream): ParseResult {
+    fun parse(input: InputStream): ParseResult = parse(input.readAllBytes())
+
+    /**
+     * Parses [bytes] in whatever supported format they are. For a workbook, [sheet]
+     * names the sheet to read; left null, the first sheet holding the schedule's
+     * header is used.
+     */
+    fun parse(
+        bytes: ByteArray,
+        sheet: String? = null,
+    ): ParseResult {
         val lines = mutableListOf<ParsedScheduleLine>()
         val errors = mutableListOf<ScheduleError>()
+        val table =
+            try {
+                ScheduleTableReader { columnIndex(it) != null }.read(bytes, sheet)
+            } catch (ex: ScheduleReadException) {
+                return fatal(ex.message ?: "Le fichier n'a pas pu être lu.")
+            } catch (ex: Exception) {
+                return if (isEncodingProblem(ex)) {
+                    fatal(
+                        "L'encodage du fichier n'a pas pu être reconnu. Depuis Excel, enregistrez-le en " +
+                            "« CSV UTF-8 » ou « CSV (séparateur : point-virgule) » puis réessayez.",
+                    )
+                } else {
+                    fatal(
+                        "Le fichier n'a pas pu être lu. Formats acceptés : CSV ou texte exporté par Excel, " +
+                            "ou le classeur lui-même (.xlsx, .xls).",
+                    )
+                }
+            }
         try {
-            val content = decode(input.readAllBytes())
-            val (delimiter, records) = detectDelimiter(content)
+            val records = table.rows
             // When the field delimiter is a comma, any comma inside a (quoted) amount can
             // only be a thousands separator — a file that used ',' as its decimal mark
             // could not also use it to separate fields. This resolves the "305,257"
             // (= 305257, not 305.257) ambiguity for Excel's "CSV UTF-8 (comma delimited)".
-            val commaIsDelimiter = delimiter == ','
+            val commaIsDelimiter = table.info.delimiter == ','
 
             val headerIndex = records.indexOfFirst { columnIndex(it) != null }
             if (headerIndex < 0) {
@@ -107,122 +118,36 @@ class AmortizationScheduleCsvParser {
                         ),
                     ),
                     fatal = true,
+                    source = table.info,
                 )
             }
             val columns = columnIndex(records[headerIndex])!!
 
-            val dataRecords = mutableListOf<CSVRecord>()
+            val dataRecords = mutableListOf<TableRow>()
             for (record in records.drop(headerIndex + 1)) {
                 val numero = cell(record, columns, "numero_echeance")
                 if (normalize(numero) == "total") break // the TOTAL row marks the end of the table
-                if (record.all { it.isBlank() }) continue // skip blank spacer rows
+                if (record.isBlank()) continue // skip blank spacer rows
                 dataRecords.add(record)
             }
             if (dataRecords.isEmpty()) {
                 errors.add(ScheduleError(null, null, "Le fichier ne contient aucune ligne de données."))
-                return ParseResult(emptyList(), errors, fatal = true)
+                return ParseResult(emptyList(), errors, fatal = true, source = table.info)
             }
 
             val dateFormat = detectDateFormat(dataRecords, columns)
             for (record in dataRecords) {
                 parseRecord(record, columns, dateFormat, commaIsDelimiter, errors)?.let { lines.add(it) }
             }
-        } catch (ex: Exception) {
-            return if (isEncodingProblem(ex)) {
-                fatal(
-                    "Le fichier n'est encodé ni en UTF-8 ni dans l'encodage Windows (ANSI) " +
-                        "d'Excel. Réenregistrez-le en UTF-8 puis réessayez.",
-                )
-            } else {
-                fatal("Le fichier n'a pas pu être lu comme un CSV valide.")
-            }
+        } catch (_: Exception) {
+            return fatal("Le fichier n'a pas pu être lu comme un tableau d'amortissement.")
         }
-        return ParseResult(lines, errors)
+        return ParseResult(lines, errors, source = table.info)
     }
-
-    /**
-     * Picks the column delimiter among `;`, `,`, tab and `|`. Candidates are tried in
-     * order of how often they appear in the first lines (the parameter block above the
-     * table can be sparse, so the first line alone is not enough), and the first one
-     * that yields a recognizable table header wins. Without any header, the most
-     * frequent candidate is kept so the usual "header not found" error is reported.
-     */
-    private fun detectDelimiter(content: String): Pair<Char, List<CSVRecord>> {
-        val sample =
-            content
-                .lineSequence()
-                .filter { it.isNotBlank() }
-                .take(DELIMITER_SAMPLE_LINES)
-                .joinToString("\n")
-        val candidates =
-            DELIMITER_CANDIDATES
-                .map { it to sample.count { char -> char == it } }
-                .filter { it.second > 0 }
-                .sortedByDescending { it.second }
-                .map { it.first }
-                .ifEmpty { listOf(';') }
-        var fallback: Pair<Char, List<CSVRecord>>? = null
-        var firstFailure: Exception? = null
-        for (candidate in candidates) {
-            val records =
-                try {
-                    records(content, candidate)
-                } catch (ex: Exception) {
-                    if (firstFailure == null) firstFailure = ex
-                    continue
-                }
-            if (records.any { columnIndex(it) != null }) return candidate to records
-            if (fallback == null) fallback = candidate to records
-        }
-        return fallback ?: throw (firstFailure ?: IllegalStateException("Aucun séparateur de colonnes exploitable."))
-    }
-
-    private fun records(
-        content: String,
-        delimiter: Char,
-    ): List<CSVRecord> {
-        val format =
-            CSVFormat.DEFAULT
-                .builder()
-                .setDelimiter(delimiter)
-                .setIgnoreSurroundingSpaces(true)
-                .setTrim(true)
-                .get()
-        return format.parse(StringReader(content)).use { it.records }
-    }
-
-    /**
-     * Decodes the raw bytes as UTF-8, falling back to Windows-1252 — the codepage an
-     * older Excel writes a "CSV (comma delimited)" export in — when the bytes are not
-     * valid UTF-8. Windows-1252 assigns a character to almost every byte value, so this
-     * fallback essentially always succeeds; only bytes that are invalid under both
-     * encodings surface as an unreadable file.
-     */
-    private fun decode(bytes: ByteArray): String =
-        try {
-            decodeStrict(bytes, StandardCharsets.UTF_8)
-        } catch (utf8Error: CharacterCodingException) {
-            try {
-                decodeStrict(bytes, LEGACY_EXCEL_CHARSET)
-            } catch (_: CharacterCodingException) {
-                throw utf8Error
-            }
-        }
-
-    private fun decodeStrict(
-        bytes: ByteArray,
-        charset: Charset,
-    ): String =
-        charset
-            .newDecoder()
-            .onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT)
-            .decode(ByteBuffer.wrap(bytes))
-            .toString()
 
     /** Column-name -> index map when the record is the table header, else null. */
-    private fun columnIndex(record: CSVRecord): Map<String, Int>? {
-        val normalized = record.values().map { normalize(it) }
+    private fun columnIndex(record: TableRow): Map<String, Int>? {
+        val normalized = record.values.map { normalize(it) }
         val mapping = mutableMapOf<String, Int>()
         for ((column, aliases) in COLUMN_ALIASES) {
             val index = normalized.indexOfFirst { it.isNotEmpty() && it in aliases }
@@ -233,12 +158,12 @@ class AmortizationScheduleCsvParser {
     }
 
     private fun cell(
-        record: CSVRecord,
+        record: TableRow,
         columns: Map<String, Int>,
         column: String,
     ): String {
         val index = columns.getValue(column)
-        return if (index < record.size()) record.get(index).trim() else ""
+        return if (index < record.values.size) record.values[index].trim() else ""
     }
 
     /**
@@ -247,7 +172,7 @@ class AmortizationScheduleCsvParser {
      * read the documented way rather than guessed.
      */
     private fun detectDateFormat(
-        dataRecords: List<CSVRecord>,
+        dataRecords: List<TableRow>,
         columns: Map<String, Int>,
     ): DateTimeFormatter {
         val raw =
@@ -272,13 +197,13 @@ class AmortizationScheduleCsvParser {
     }
 
     private fun parseRecord(
-        record: CSVRecord,
+        record: TableRow,
         columns: Map<String, Int>,
         dateFormat: DateTimeFormatter,
         commaIsDelimiter: Boolean,
         errors: MutableList<ScheduleError>,
     ): ParsedScheduleLine? {
-        val lineNumber = record.recordNumber
+        val lineNumber = record.number
         val errorsBefore = errors.size
 
         val numero = cell(record, columns, "numero_echeance")
@@ -324,7 +249,7 @@ class AmortizationScheduleCsvParser {
     }
 
     private fun parseDate(
-        record: CSVRecord,
+        record: TableRow,
         columns: Map<String, Int>,
         dateFormat: DateTimeFormatter,
         lineNumber: Long,
@@ -344,7 +269,7 @@ class AmortizationScheduleCsvParser {
     }
 
     private fun parseAmount(
-        record: CSVRecord,
+        record: TableRow,
         columns: Map<String, Int>,
         column: String,
         commaIsDelimiter: Boolean,

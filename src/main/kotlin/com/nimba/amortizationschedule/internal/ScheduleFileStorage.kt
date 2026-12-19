@@ -21,14 +21,26 @@ data class StorageProperties(
 class ScheduleFileStorage(
     private val properties: StorageProperties,
 ) {
+    /**
+     * Keeps the original bytes as `{version}.{ext}`, the extension taken from the
+     * uploaded file's name when it is one of the accepted formats (a workbook must
+     * not be stored as `.csv`), `csv` otherwise.
+     */
     fun store(
         creditCaseId: UUID,
         version: Int,
         bytes: ByteArray,
+        originalFilename: String? = null,
     ): String {
         val directory = Path.of(properties.amortizationScheduleDir, creditCaseId.toString(), "amortization-schedules")
         Files.createDirectories(directory)
-        val target = directory.resolve("$version.csv")
+        val extension =
+            originalFilename
+                ?.substringAfterLast('.', "")
+                ?.lowercase()
+                ?.takeIf { it in STORED_EXTENSIONS }
+                ?: "csv"
+        val target = directory.resolve("$version.$extension")
         Files.write(target, bytes)
         return target.toString()
     }
@@ -42,3 +54,5 @@ class ScheduleFileStorage(
         }
     }
 }
+
+private val STORED_EXTENSIONS = setOf("csv", "txt", "xlsx", "xls")

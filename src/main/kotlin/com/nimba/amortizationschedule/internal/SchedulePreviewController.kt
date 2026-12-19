@@ -29,10 +29,11 @@ class SchedulePreviewController(
     fun preview(
         @PathVariable caseId: UUID,
         @RequestParam("file") file: MultipartFile,
+        @RequestParam(required = false) sheet: String?,
     ): PreviewResponse {
         creditCases.getOrThrow(caseId)
 
-        val result = file.inputStream.use { validation.validate(it) }
+        val result = validation.validate(file.bytes, sheet?.takeIf { it.isNotBlank() })
         if (result.fatal) {
             throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST,

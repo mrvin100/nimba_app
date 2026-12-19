@@ -15,8 +15,14 @@ class ScheduleValidationService(
     private val parser: AmortizationScheduleCsvParser,
     private val consistencyChecker: AmortizationScheduleConsistencyChecker,
 ) {
-    fun validate(input: InputStream): ScheduleValidation {
-        val parsed = parser.parse(input)
+    fun validate(input: InputStream): ScheduleValidation = validate(input.readAllBytes())
+
+    /** [sheet] picks a workbook's sheet; ignored for CSV and text files. */
+    fun validate(
+        bytes: ByteArray,
+        sheet: String? = null,
+    ): ScheduleValidation {
+        val parsed = parser.parse(bytes, sheet)
         val consistency =
             if (parsed.lines.isNotEmpty()) {
                 consistencyChecker.check(parsed.lines)
@@ -31,6 +37,7 @@ class ScheduleValidationService(
             errors = errors,
             totalLoyerTtcExcludingVr = consistency.totalLoyerTtcExcludingVr,
             fatal = parsed.fatal,
+            source = parsed.source,
         )
     }
 }
@@ -45,6 +52,7 @@ data class ScheduleValidation(
     val errors: List<ScheduleError>,
     val totalLoyerTtcExcludingVr: BigDecimal,
     val fatal: Boolean,
+    val source: ScheduleSourceInfo? = null,
 ) {
     val valid: Boolean get() = errors.isEmpty()
 }
