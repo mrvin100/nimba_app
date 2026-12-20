@@ -10,12 +10,10 @@ context from `AGENTS.md`.
 ### Before Writing Any Code
 
 1. Read `AGENTS.md` fully — do not skip this step
-2. Read the specific `NIMBA-<n>` story in `docs/nimba-mvp-backlog.md` in full, plus
-   Section 1 (Global Engineering Rules)
-3. For any EPIC-04 story, also read the business spec referenced by the epic
+2. Read `docs/roadmap.md` and the module you are changing (code and tests)
+3. For amortization schedules and trades, also read the business specs in `docs/`
    (CSV format, generation rule, special cases) before implementing
-4. Confirm the story's `Dependencies` are already implemented; if not, stop and report
-5. Check whether the type/pattern you are about to create already exists
+4. Check whether the type/pattern you are about to create already exists
 
 ### Code Style
 
@@ -42,7 +40,7 @@ context from `AGENTS.md`.
 ### Mono-Tenant & Auth
 
 - Do **not** add a `tenant_id` column or any tenant filter — Nimba is mono-tenant by
-  design (backlog Section 9)
+  design
 - Authentication is a Spring Security `httpOnly` session cookie, not JWT. Do not
   introduce a token/refresh flow. Authorization is the multi-direction RBAC described
   in `AGENTS.md` (`ROLE_{DEPARTMENT}_{ROLE}` + `ROLE_ADMIN`); extend it, never add a
@@ -51,13 +49,12 @@ context from `AGENTS.md`.
 ### PR & Commit Rules
 
 - Branch naming: `nimba-{number}-{slug}` (e.g. `nimba-13-amortizationschedule-module-model`)
-- Squash merge only into `develop`
-- PR template from `docs/nimba-mvp-backlog.md` Section 2
+- Pull requests target `main`; the description gives « Before », « After » and « How »
 - **Never** include AI authorship traces in any artifact (commit, comment, PR, header)
 
 ### When Stuck
 
-- If a story has an `[INTERACTIVE STEP]` block, stop and present options — do not guess
-- If a dependency is not yet merged to `develop`, stop and report
+- If a business rule is unclear, stop and present options — do not guess
+- If a change depends on an unmerged pull request, say so in yours
 - If unsure about a Spring Boot 4 / Spring Modulith 2 API, verify against the actual
   resolved dependency rather than assuming behavior from an older major version

@@ -1,0 +1,51 @@
+name: Release
+
+# Pushing a v<version> tag (e.g. v1.0.0) publishes the API of that version: the
+# full checks run, then a GitHub release carries the jar and the notes generated
+# from the merged pull requests. The Windows app of nimba_web, released with the
+# same tag, bundles this exact version (see its desktop workflow).
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish the API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the version
+        run: |
+          expected="${GITHUB_REF_NAME#v}"
+          actual=$(sed -n 's/^version = "\(.*\)"$/\1/p' build.gradle.kts)
+          if [ "$expected" != "$actual" ]; then
+            echo "::error::The tag says $expected but build.gradle.kts says $actual: set version = \"$expected\" there first."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build, lint, test and verify coverage
+        run: |
+          chmod +x ./gradlew
+          ./gradlew build koverVerify --no-daemon
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jar=$(find build/libs -name '*.jar' ! -name '*-plain.jar' | head -1)
+          cp "$jar" "nimba-api-${GITHUB_REF_NAME#v}.jar"
+          gh release create "$GITHUB_REF_NAME" "nimba-api-${GITHUB_REF_NAME#v}.jar" \
+            --title "Nimba API ${GITHUB_REF_NAME#v}" --generate-notes

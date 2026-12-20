@@ -104,13 +104,6 @@ class AnalysisSheetImageService(
         return AnalysisSheetImageObject(image.fileName, image.contentType, storage.load(image.storageKey))
     }
 
-    /** All of a sheet's images grouped by section, for the section list and the export. */
-    @Transactional(readOnly = true)
-    fun imagesBySection(sheetId: UUID): Map<FaSectionKey, List<FaSectionImageInfo>> =
-        images
-            .findByAnalysisSheetIdOrderByUploadedAt(sheetId)
-            .groupBy({ it.sectionKey }, { it.toInfo() })
-
     /** The stored binaries of one section, in embedding order — the export's reader. */
     @Transactional(readOnly = true)
     fun sectionImageObjects(
