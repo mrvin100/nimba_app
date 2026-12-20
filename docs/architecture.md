@@ -76,6 +76,8 @@ com.nimba
 ├── caution               DCM caution dossiers (SMS/ACF/AFC/PRO), fiche, notification
 ├── signatory             bank signatories printed on the documents
 ├── notification          in-app notifications
+├── licensing             signed yearly licence: trial, grace, read-only, account ceiling
+│                         (see docs/licence.md)
 └── audit                 mutation audit trail (interceptor + admin read API)
 ```
 

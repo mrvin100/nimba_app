@@ -1,7 +1,9 @@
 package com.nimba.identity.internal
 
+import com.nimba.identity.AccountStatus
 import com.nimba.identity.Department
 import com.nimba.identity.DepartmentRole
+import com.nimba.licensing.LicensingModuleApi
 import org.apache.commons.csv.CSVFormat
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -22,6 +24,7 @@ import java.nio.charset.StandardCharsets
 class BulkUserImportService(
     private val users: UserRepository,
     private val invitations: InvitationService,
+    private val licences: LicensingModuleApi,
 ) {
     /** Parses and validates without persisting. */
     fun preview(bytes: ByteArray): BulkPreviewResponse = evaluate(parse(bytes))
@@ -31,6 +34,7 @@ class BulkUserImportService(
     fun import(bytes: ByteArray): BulkImportResponse {
         val preview = evaluate(parse(bytes))
         if (!preview.valid) throw BulkImportValidationException(preview)
+        licences.checkSeats(users.countByStatus(AccountStatus.ACTIVE) + preview.rows.size)
 
         preview.rows.forEach { row ->
             val user = User(fullName = row.fullName, email = row.email)

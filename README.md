@@ -16,6 +16,7 @@ d'approbation, notification).
 | Document | Purpose |
 |---|---|
 | [`docs/architecture.md`](docs/architecture.md) | System context, module map, layer shape, infra data flows, full API surface, RBAC |
+| [`docs/licence.md`](docs/licence.md) | Licences: what they grant, trial, grace, read-only, issuing them |
 | [`AGENTS.md`](AGENTS.md) | Hard engineering rules (boundaries, commits, env, tests) — read before contributing |
 | [`docs/nimba-mvp-backlog.md`](../docs/nimba-mvp-backlog.md) | Single source of truth for scope and acceptance criteria |
 | This file | Quick start + the canonical patterns to copy when adding a feature |

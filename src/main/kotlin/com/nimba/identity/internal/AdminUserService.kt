@@ -1,6 +1,7 @@
 package com.nimba.identity.internal
 
 import com.nimba.identity.AccountStatus
+import com.nimba.licensing.LicensingModuleApi
 import com.nimba.shared.CurrentUser
 import com.nimba.shared.getOrThrow
 import org.springframework.dao.DataIntegrityViolationException
@@ -24,12 +25,14 @@ class AdminUserService(
     private val users: UserRepository,
     private val invitations: InvitationService,
     private val currentUser: CurrentUser,
+    private val licences: LicensingModuleApi,
 ) {
     @Transactional(readOnly = true)
     fun list(pageable: Pageable): Page<AdminUserResponse> = users.findAll(pageable).map { it.toAdminResponse() }
 
     @Transactional
     fun create(request: CreateUserRequest): AdminUserResponse {
+        licences.checkSeats(users.countByStatus(AccountStatus.ACTIVE) + 1)
         val user = User(fullName = request.fullName, email = request.email)
         user.platformAdmin = request.admin
         request.memberships.forEach { user.assign(it.department, it.role) }
@@ -52,6 +55,9 @@ class AdminUserService(
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Vous ne pouvez pas suspendre ou révoquer votre propre compte")
         }
         val user = users.getOrThrow(id, USER_NOT_FOUND)
+        if (status == AccountStatus.ACTIVE && user.status != AccountStatus.ACTIVE) {
+            licences.checkSeats(users.countByStatus(AccountStatus.ACTIVE) + 1)
+        }
         user.status = status
         return user.toAdminResponse()
     }

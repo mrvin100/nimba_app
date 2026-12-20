@@ -17,6 +17,8 @@ data class UserStatsResponse(
     val pending: Long,
     val suspended: Long,
     val revoked: Long,
+    /** Accounts the licence counts: every ACTIVE account, invited or not. */
+    val licensed: Long,
     val byDepartment: List<DepartmentCount>,
 )
 
@@ -38,6 +40,7 @@ class UserStatsController(
             pending = users.countByPasswordHashIsNull(),
             suspended = users.countByStatus(AccountStatus.SUSPENDED),
             revoked = users.countByStatus(AccountStatus.REVOKED),
+            licensed = users.countByStatus(AccountStatus.ACTIVE),
             byDepartment = Department.entries.map { DepartmentCount(it, users.countByMembershipDepartment(it)) },
         )
 }
