@@ -39,14 +39,15 @@ Every generated document follows the bank's reference models (lot 2).
 | 2 | Document conformity with the 13 reference models | NIMBA-94 |
 | 5 | Windows app: one DRI laptop is the server, the others connect over a shared Wi-Fi, encrypted daily backups on a USB key, one-click updates | NIMBA-95, NIMBA-96 |
 | 6 | Licence: vendor-signed, any duration, checked offline; trial, grace, read-only, account ceiling | NIMBA-97 |
+| 12 | Clean-up before production: this roadmap, dead code removed, version 1.0.0, server laptop kept awake | NIMBA-98 |
+| 13 | Releases: one `v<version>` tag on both repositories publishes the API and the signed MSI (see `release.md`) | NIMBA-98 |
+| 14 | In-app help (« Aide »): French user guide with annotated screen captures, searchable offline | NIMBA-99 |
 
 ## Next
 
 | Lot | What | Status |
 | --- | --- | --- |
-| 12 | Clean-up before production: this roadmap, dead code, version 1.0.0, server laptop kept awake | In progress |
-| 13 | Releases: one `v<version>` tag on both repositories publishes the API and the signed MSI (see `release.md`) | In progress |
-| 14 | In-app help (« Aide »): French user guide with annotated screen captures, searchable offline | Planned |
+| — | First release, v1.0.0: the vendor licence key in `application.yaml`, the update signing key in GitHub, then the tags | Waiting on the two keys |
 | 4 | MC2 / MUFFA: the product exists in the catalogue but its schedule import (core-banking format) and FA sections are not built | Waiting on sample files and the FA model |
 
 ## Known limits
