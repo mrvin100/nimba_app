@@ -18,7 +18,8 @@ d'approbation, notification).
 | [`docs/architecture.md`](docs/architecture.md) | System context, module map, layer shape, infra data flows, full API surface, RBAC |
 | [`docs/licence.md`](docs/licence.md) | Licences: what they grant, trial, grace, read-only, issuing them |
 | [`AGENTS.md`](AGENTS.md) | Hard engineering rules (boundaries, commits, env, tests) — read before contributing |
-| [`docs/nimba-mvp-backlog.md`](../docs/nimba-mvp-backlog.md) | Single source of truth for scope and acceptance criteria |
+| [`docs/roadmap.md`](docs/roadmap.md) | Scope, delivered lots, what is left, known limits |
+| [`docs/release.md`](docs/release.md) | Releasing a version (API, web and Windows app) |
 | This file | Quick start + the canonical patterns to copy when adding a feature |
 
 ## 🚀 Quick start
@@ -125,5 +126,5 @@ Key toggles: `NIMBA_SEED_*` (none — provisioning is bootstrap+invitation),
 ## 📄 Conventions
 
 Conventional Commits `<type>(<module>): …` + `Refs: NIMBA-<n>` trailer · branch
-`nimba-{n}-{slug}` from `develop` · squash-merge via PR · run
+`nimba-{n}-{slug}` from `main` · merge via pull request · run
 `./gradlew ktlintCheck build` before opening a PR · no AI authorship trace anywhere.

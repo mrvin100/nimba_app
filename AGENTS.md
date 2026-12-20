@@ -3,16 +3,15 @@
 
 ## Project Overview
 
-Nimba is the first module (codename Prodigy) of an internal banking platform for
-managing the credit-case lifecycle. This phase delivers one core capability:
-uploading an amortization-schedule CSV, previewing it, persisting it, and generating
-the resulting trades (bills of exchange). This is the backend service, built with
-Kotlin, Spring Boot, and Spring Modulith. It exposes a versioned REST API consumed by
-the Next.js frontend in the sibling `web/` service.
+Nimba (codename Prodigy) runs a bank's credit-dossier lifecycle across its
+directions (DRI, DCM, DRC, comité) plus caution dossiers, and generates the bank's
+documents. This is the backend service, built with Kotlin, Spring Boot and Spring
+Modulith. It exposes a versioned REST API consumed by the Next.js frontend
+([nimba_web](https://github.com/mrvin100/nimba_web)), which also ships the
+Windows app that runs this API on a DRI laptop.
 
-`docs/nimba-mvp-backlog.md` is the single source of truth for scope and every story's
-acceptance criteria. Read the relevant `NIMBA-<n>` story in full — plus Section 1
-(Global Engineering Rules) — before implementing it.
+`docs/roadmap.md` lists the scope, what is done and what is left; read it, and
+the module's code and tests, before changing a module.
 
 ## Tech Stack
 
@@ -67,7 +66,7 @@ under `src/main/kotlin`.
 Nimba serves a **single bank**, deployed on that bank's own infrastructure. There is
 **no `tenant_id` column and no Hibernate multi-tenant filter** anywhere. Do not
 introduce tenant isolation by reflex — it adds complexity for a risk that does not
-exist with one tenant. See backlog Section 9 for the full rationale. If Nimba/Prodigy
+exist with one tenant. If Nimba/Prodigy
 is ever offered to multiple banks on shared infrastructure, that decision is revisited
 explicitly — it is not anticipated here.
 
@@ -135,23 +134,23 @@ module**, guarded by `ROLE_ADMIN`. See `memory` / the RBAC design notes.
 2. **Conventional Commits** — `<type>(<module>): <description>` with a
    `Refs: NIMBA-<number>` trailer. Types: `feat`, `fix`, `refactor`, `test`, `docs`,
    `chore`, `perf`, `build`.
-3. **Branching** — One branch per story, `nimba-{number}-{slug}`, created from
-   `develop`. Never commit directly to `main` or `develop`. Squash-merge via PR.
+3. **Branching** — One branch per change, `nimba-{number}-{slug}`, created from
+   `main`. Never commit directly to `main`; merge through a pull request.
 4. **No hardcoded config** — see Environment Variables above.
 5. **No duplicated logic** — centralize shared validation, formatting, or mapping, but
    never at the cost of a module boundary (use an exposed API or `shared`). The preview
    (NIMBA-19) and upload (NIMBA-20) endpoints must reuse the exact same parser and
    consistency checker, never divergent copies.
-6. **Tests match acceptance criteria** — including the edge-case and real-case tests
-   explicitly called out in a story (e.g. the ETS OC ET FRÈRES fixture). A story is not
-   done without them.
-7. **Stop at `[INTERACTIVE STEP]`** — present the options as written in the backlog and
+6. **Tests cover the behaviour** — including the edge cases and real cases the change
+   touches (e.g. the ETS OC ET FRÈRES fixture). A change is not done without them.
+7. **Ask before guessing** — when a business rule is unclear, present the options and
    wait for a decision; never guess.
 
 ## Key Reference Files
 
-- `app/CLAUDE.md` — Claude Code instructions (includes this file)
-- `app/README.md` — setup and module overview
-- `docs/nimba-mvp-backlog.md` — full backlog (single source of truth)
-- `web/` — frontend service repository (Next.js)
+- `CLAUDE.md` — Claude Code instructions (includes this file)
+- `README.md` — setup and module overview
+- `docs/roadmap.md` — scope, delivered lots, what is left
+- `docs/licence.md` — licences
+- [nimba_web](https://github.com/mrvin100/nimba_web) — frontend and Windows app
 <!-- END:nimba-project-context -->

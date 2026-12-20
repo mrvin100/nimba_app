@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "com.nimba"
-version = "0.0.1-SNAPSHOT"
+version = "1.0.0"
 
 extra["springModulithVersion"] = "2.1.0"
 
@@ -111,8 +111,6 @@ kover {
                     "com.nimba.NimbaApplicationKt",
                     // Object-storage (MinIO) integration is I/O glue verified against a
                     // running MinIO, not unit tests — excluded like other framework glue.
-                    "com.nimba.identity.internal.MinioConfig",
-                    "com.nimba.identity.internal.MinioProperties",
                     "com.nimba.identity.internal.AvatarStorage",
                     "com.nimba.identity.internal.AvatarObject",
                     "com.nimba.identity.internal.ProfileAvatarService",
@@ -120,10 +118,8 @@ kover {
                     "com.nimba.identity.internal.OrganizationLogoStorage",
                     "com.nimba.identity.internal.OrganizationLogoService",
                     "com.nimba.identity.internal.OrganizationLogoObject",
-                    "com.nimba.guarantee.internal.GuaranteeStorageProperties",
                     "com.nimba.guarantee.internal.GuaranteeAttachmentStorage",
                     "com.nimba.guarantee.internal.GuaranteeAttachmentService",
-                    "com.nimba.analysissheet.internal.AnalysisSheetStorageProperties",
                     "com.nimba.analysissheet.internal.AnalysisSheetImageStorage",
                     "com.nimba.analysissheet.internal.AnalysisSheetImageService",
                     "com.nimba.analysissheet.internal.AnalysisSheetImageObject",

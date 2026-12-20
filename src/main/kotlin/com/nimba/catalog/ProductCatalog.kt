@@ -10,9 +10,6 @@ object ProductCatalog {
     /** Every product family, in declaration order. */
     val ALL: List<ProductFamily> = ProductFamily.entries
 
-    /** The families whose dossiers follow a given lifecycle archetype. */
-    fun byLifecycle(kind: LifecycleKind): List<ProductFamily> = ALL.filter { it.lifecycle == kind }
-
     /** The families a direction pilots (its registres); [department] is a direction code. */
     fun byDepartment(department: String): List<ProductFamily> = ALL.filter { it.department == department }
 }
