@@ -40,7 +40,7 @@ out/
 .kotlin
 
 ### Local file storage (uploaded amortization-schedule CSVs, NIMBA-20) ###
-storage/
+/storage/
 
 ### Local secrets (never commit real env files; .env.example is tracked) ###
 .env
