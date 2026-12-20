@@ -15,7 +15,7 @@ import kotlin.system.exitProcess
  * - `keygen <folder>`: creates the key pair once. The private key file stays with
  *   the vendor; the public key goes into `nimba.licence.public-key`.
  * - `issue --key <private key file> --holder <name> (or --holder-file <file>) --from <yyyy-mm-dd>
- *   --until <yyyy-mm-dd> --users <n> [--out <file>]`: signs a licence and writes
+ *   (--until <yyyy-mm-dd> | --days <n> | --months <n>) --users <n> [--out <file>]`: signs a licence and writes
  *   it (default `<holder>-<until>.nimba-licence`) for the client's administrator.
  * - `show --public <public key file or text> <licence file>`: checks a licence.
  */
@@ -51,13 +51,14 @@ private fun keygen(folder: File) {
 
 private fun issue(options: Map<String, String>) {
     val key = LicenceToken.privateKey(File(options.required("key")).readText())
+    val from = LocalDate.parse(options.required("from"))
     val terms =
         LicenceTerms(
             id = UUID.randomUUID(),
             holder = holder(options),
             issuedOn = LocalDate.now(),
-            validFrom = LocalDate.parse(options.required("from")),
-            validUntil = LocalDate.parse(options.required("until")),
+            validFrom = from,
+            validUntil = until(from, options),
             maxUsers = options.required("users").toIntOrNull() ?: throw IllegalArgumentException("--users attend un nombre."),
         )
     val token = LicenceToken.sign(terms, key)
@@ -70,6 +71,26 @@ private fun issue(options: Map<String, String>) {
     out.writeText(token + "\n")
     println("Licence ${terms.id} pour ${terms.holder}, du ${terms.validFrom} au ${terms.validUntil}, ${terms.maxUsers} comptes actifs")
     println("Fichier : ${out.path}")
+}
+
+/**
+ * The last day covered: `--until` gives it, `--days 180` covers 180 days from
+ * `--from` included, `--months 6` six months (the day before the same date).
+ */
+private fun until(
+    from: LocalDate,
+    options: Map<String, String>,
+): LocalDate {
+    val given = listOf("until", "days", "months").filter { it in options }
+    require(given.size == 1) { "Donnez la fin avec une seule option : --until, --days ou --months." }
+
+    fun count(name: String) =
+        options.getValue(name).toLongOrNull()?.takeIf { it > 0 } ?: throw IllegalArgumentException("--$name attend un nombre positif.")
+    return when (given.single()) {
+        "days" -> from.plusDays(count("days") - 1)
+        "months" -> from.plusMonths(count("months")).minusDays(1)
+        else -> LocalDate.parse(options.getValue("until"))
+    }
 }
 
 /**
@@ -113,7 +134,7 @@ private fun usage() {
     println(
         """
         keygen <dossier>
-        issue --key <clé privée> --holder <établissement> (ou --holder-file <fichier>) --from <aaaa-mm-jj> --until <aaaa-mm-jj> --users <n> [--out <fichier>]
+        issue --key <clé privée> --holder <établissement> (ou --holder-file <fichier>) --from <aaaa-mm-jj> (--until <aaaa-mm-jj> | --days <n> | --months <n>) --users <n> [--out <fichier>]
         show --public <clé publique> <fichier licence>
         """.trimIndent(),
     )

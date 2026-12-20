@@ -1,6 +1,7 @@
 # Licences
 
-Nimba is sold as a yearly subscription per establishment. A licence is a small
+Nimba is sold as a subscription per establishment, for whatever period the vendor
+chooses (a year, six months, 120 days…). A licence is a small
 signed text file (`*.nimba-licence`) that the establishment's administrator
 installs in **Administration › Licence**. It is checked on the installation
 itself, with no Internet connection: it is valid when the vendor's private key
@@ -48,6 +49,11 @@ it means no new licence can be issued for existing installations) and
 ./gradlew licenceTool --args="issue --key /a/safe/folder/nimba-licence-private.key \
   --holder 'Afriland First Bank Guinée' --from 2027-01-01 --until 2027-12-31 --users 25"
 ```
+
+Instead of `--until`, give the length: `--days 180` covers 180 days from
+`--from` included (until 2027-06-29 here), `--months 6` six months (until
+2027-06-30). The warning before the end and the grace period stay 30 days
+whatever the length.
 
 When the terminal cannot pass accented letters, write the name in a UTF-8 text
 file and use `--holder-file name.txt`. Check a file before sending it:
