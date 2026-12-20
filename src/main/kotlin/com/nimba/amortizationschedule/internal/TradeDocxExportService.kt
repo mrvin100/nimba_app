@@ -4,6 +4,7 @@ import com.nimba.creditcase.CreditCaseModuleApi
 import com.nimba.creditcase.getOrThrow
 import com.nimba.identity.IdentityModuleApi
 import com.nimba.identity.OrganizationLogo
+import com.nimba.shared.WordText
 import org.apache.poi.util.Units
 import org.apache.poi.xwpf.usermodel.BreakType
 import org.apache.poi.xwpf.usermodel.Document
@@ -27,7 +28,6 @@ import java.math.BigDecimal
 import java.math.BigInteger
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
-import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -53,7 +53,6 @@ class TradeDocxExportService(
     private val creditCases: CreditCaseModuleApi,
     private val identity: IdentityModuleApi,
     private val traite: TraiteProperties,
-    private val clock: Clock,
 ) {
     private val dueDateFormat = DateTimeFormatter.ofPattern("dd-MM-uuuu")
     private val monthNames =
@@ -83,11 +82,12 @@ class TradeDocxExportService(
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "Aucun traité actif à exporter pour ce dossier.")
         }
         val version = schedules.findById(active.first().scheduleId).orElse(null)?.versionNumber ?: 0
-        // The acceptance line carries the signature date: the day the document is
-        // produced by default, or the date the analyst chose at download time. The
-        // lettre de change's own maturity is the due date already printed in the
-        // payment order.
-        val issueDate = signatureDate ?: LocalDate.now(clock)
+        // The acceptance line carries one date on every traité: the first
+        // échéance's due date, as on the bank's model (« Kaloum, le 05 Juin 2026 »
+        // on all 24 traités of OC ET FRERES), unless the analyst chose another
+        // date at download time. Each lettre de change's own maturity is the due
+        // date already printed in its payment order.
+        val issueDate = signatureDate ?: active.first().dueDate
         val logo = identity.organizationLogo()
 
         // The traité prints the client's account when it is captured on the case;
@@ -362,7 +362,7 @@ class TradeDocxExportService(
             fontSize = size
             isBold = bold
             isItalic = italic
-            setText(value)
+            setText(WordText.typographic(value))
         }
 
     private fun pictureType(contentType: String): Int =

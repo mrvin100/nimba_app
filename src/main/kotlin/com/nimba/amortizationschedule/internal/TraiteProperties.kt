@@ -13,7 +13,7 @@ data class TraiteProperties(
     val tireur: String = "Afriland First Bank Guinée",
     val genreActivite: String = "Banque commerciale",
     val orderBeneficiary: String = "AFRILAND FIRST BANK Guinée",
-    val domiciliation: String = "Afriland First Bank Guinée / Agence KALOUM",
+    val domiciliation: String = "Afriland First Bank Guinée/Agence KALOUM",
     val accountNumber: String = "",
     val place: String = "Kaloum",
 )

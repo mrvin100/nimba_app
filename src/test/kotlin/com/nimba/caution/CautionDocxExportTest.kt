@@ -206,6 +206,9 @@ class CautionDocxExportTest(
         val text = allText(result.content)
 
         assertContains(text, "ATTESTATION DE CAPACITE FINANCIERE")
+        // No article entered: « à », and the typographic apostrophe of the model.
+        assertContains(text, "Adressée à L’ELECTRICITE DE GUINEE EDG SA")
+        assertContains(text, "GC–KAL/040.445A/2012 du 17 Mai 2012")
         assertContains(text, "G-TRAF +")
         assertContains(text, "GN.2025.B.07118")
         assertContains(text, "021 001 0103804401 34")
@@ -358,6 +361,7 @@ class CautionDocxExportTest(
                             mapOf(
                                 "signataire1Civilite" to "Monsieur",
                                 "beneficiaire" to "MINISTERE DE L'ELEVAGE",
+                                "beneficiaireArticle" to "au",
                                 "referenceAppelOffres" to "N°01/MAGEL/DNAPA/PRMP/2026",
                                 "objetMarche" to "Travaux de construction d'un marché à bétail à N'zérékoré Lot8",
                                 "numeroCompte" to "021 001 0103804401 34",
@@ -375,7 +379,8 @@ class CautionDocxExportTest(
         val text = allText(result.content)
 
         assertContains(text, "ATTESTATION DE FACILITE DE CREDIT")
-        assertContains(text, "MINISTERE DE L'ELEVAGE")
+        // The article entered for the beneficiary, then the colon, as on the AFC model.
+        assertContains(text, "Adressée au : MINISTERE DE L’ELEVAGE")
         assertContains(text, "consentir nos concours à hauteur de")
         assertContains(text, "SOCIETE GUINEE BATI BUSINESS SARL")
         assertContains(text, "Coronthie, Commune de Kaloum, Conakry")

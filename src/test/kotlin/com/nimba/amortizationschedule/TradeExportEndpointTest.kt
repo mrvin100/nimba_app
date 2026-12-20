@@ -171,6 +171,13 @@ class TradeExportEndpointTest(
         // appear exactly once per traité, never doubled.
         assertContains(text, "Francs Guinéens")
         assertTrue(!text.contains("Francs Guinéens Francs Guinéens"), "currency wording must not be duplicated")
+        // The model's wording: typographic apostrophes and no spaces around the slash.
+        assertContains(text, "Genre d’activité")
+        assertContains(text, "Afriland First Bank Guinée/Agence KALOUM")
+        // Without a chosen date, every traité is accepted on the first échéance's
+        // due date, as on the bank's model.
+        val acceptanceDates = Regex("Kaloum, le (\\d{2} \\S+ \\d{4})").findAll(text).map { it.groupValues[1] }.toSet()
+        assertEquals(1, acceptanceDates.size, "one acceptance date on every traité: $acceptanceDates")
 
         // The acceptance line accepts a signature date chosen at download time;
         // it lands on every traité in the long French form.

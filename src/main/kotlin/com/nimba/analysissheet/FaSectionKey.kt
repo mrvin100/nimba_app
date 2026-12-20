@@ -25,11 +25,15 @@ enum class FaSectionKey(
     COVER_GARANTIES(FaPilier.COVER, FaSectionType.BOUND, "Garanties"),
 
     // ---- Pilier 1 — Connaissance de l'entreprise --------------------------
-    PILIER1_INFOS_GENERALES(FaPilier.PILIER_1, FaSectionType.BOUND, "1.1 Informations générales"),
+    PILIER1_INFOS_GENERALES(FaPilier.PILIER_1, FaSectionType.BOUND, "1.1.1 Informations générales"),
     PILIER1_REGULARITE(FaPilier.PILIER_1, FaSectionType.BOUND, "1.2 Régularité juridique et informatique dans notre base"),
     PILIER1_SIGNATAIRES(FaPilier.PILIER_1, FaSectionType.TABLE, "1.2.1 Principaux signataires dans le système"),
     PILIER1_POUVOIRS(FaPilier.PILIER_1, FaSectionType.NARRATIVE, "1.2.2 Pouvoir des signataires"),
-    PILIER1_DERNIERE_VISITE(FaPilier.PILIER_1, FaSectionType.NARRATIVE, "1.3 Dernière visite commerciale des installations"),
+    PILIER1_DERNIERE_VISITE(
+        FaPilier.PILIER_1,
+        FaSectionType.NARRATIVE,
+        "1.3 Date de la dernière visite commerciale des installations du client",
+    ),
     PILIER1_MOUVEMENTS(FaPilier.PILIER_1, FaSectionType.TABLE, "1.4 Fonctionnement du compte dans nos livres"),
     PILIER1_RENTABILITE_COMPTE(FaPilier.PILIER_1, FaSectionType.TABLE, "1.4.1 Rentabilité du compte dans nos livres"),
     PILIER1_ACTIONNARIAT(FaPilier.PILIER_1, FaSectionType.TABLE, "1.5 Structure de l'actionnariat"),
@@ -42,9 +46,9 @@ enum class FaSectionKey(
     PILIER1_FOURNISSEURS(FaPilier.PILIER_1, FaSectionType.TABLE, "1.11 Situation des fournisseurs"),
     PILIER1_FONCTIONNEMENT_ACTIVITE(FaPilier.PILIER_1, FaSectionType.NARRATIVE, "1.12 Fonctionnement de l'activité de l'entreprise"),
     PILIER1_CONTRATS_REALISES(FaPilier.PILIER_1, FaSectionType.TABLE, "1.13 Situation des contrats déjà réalisés"),
-    PILIER1_ENGAGEMENTS_NOS_LIVRES(FaPilier.PILIER_1, FaSectionType.TABLE, "1.14.1.1 Les engagements bancaires dans nos livres"),
+    PILIER1_ENGAGEMENTS_NOS_LIVRES(FaPilier.PILIER_1, FaSectionType.TABLE, "1.14.1.1 Dans nos livres"),
     PILIER1_ENGAGEMENTS_CONFRERES(FaPilier.PILIER_1, FaSectionType.NARRATIVE, "1.14.1.2 Chez les confrères"),
-    PILIER1_CENTRALE_RISQUES(FaPilier.PILIER_1, FaSectionType.NARRATIVE, "1.14.1.3 La centrale des risques"),
+    PILIER1_CENTRALE_RISQUES(FaPilier.PILIER_1, FaSectionType.NARRATIVE, "1.14.1.3 La centrale de risques"),
     PILIER1_ENGAGEMENTS_APPARENTES(FaPilier.PILIER_1, FaSectionType.NARRATIVE, "1.14.2 Engagements sur sociétés et personnes apparentées"),
     PILIER1_BILAN(FaPilier.PILIER_1, FaSectionType.FINANCIAL, "1.15.1 Bilan comptable"),
     PILIER1_COMPTE_RESULTAT(FaPilier.PILIER_1, FaSectionType.FINANCIAL, "1.15.2 Compte de résultat"),
@@ -59,10 +63,10 @@ enum class FaSectionKey(
     PILIER2_PLANNING(FaPilier.PILIER_2, FaSectionType.NARRATIVE, "2.2.1 Planning d'exécution"),
 
     // ---- Pilier 2 — SANS_CONTRAT: analyse du marché -----------------------
-    PILIER2_MARCHE_SECTEUR(FaPilier.PILIER_2, FaSectionType.IMAGE, "2.1 Connaissance générale du secteur"),
-    PILIER2_MARCHE_DEMANDE(FaPilier.PILIER_2, FaSectionType.NARRATIVE, "2.1.1 Analyse de la demande"),
-    PILIER2_MARCHE_OFFRE(FaPilier.PILIER_2, FaSectionType.FLEX_TABLE, "2.1.2 Analyse de l'offre"),
-    PILIER2_POSITIONNEMENT(FaPilier.PILIER_2, FaSectionType.NARRATIVE, "2.1.3 Positionnement du payeur et du client"),
+    PILIER2_MARCHE_SECTEUR(FaPilier.PILIER_2, FaSectionType.IMAGE, "2.1.1 Connaissance générale du secteur"),
+    PILIER2_MARCHE_DEMANDE(FaPilier.PILIER_2, FaSectionType.NARRATIVE, "2.1.2 Analyse de la demande"),
+    PILIER2_MARCHE_OFFRE(FaPilier.PILIER_2, FaSectionType.FLEX_TABLE, "2.1.3 Analyse de l'offre"),
+    PILIER2_POSITIONNEMENT(FaPilier.PILIER_2, FaSectionType.NARRATIVE, "2.1.4 Positionnement du payeur et du client"),
 
     // ---- Pilier 2 — shared ------------------------------------------------
     PILIER2_ENCAISSEMENTS(FaPilier.PILIER_2, FaSectionType.TABLE, "2.3 Historique des encaissements du contrat"),

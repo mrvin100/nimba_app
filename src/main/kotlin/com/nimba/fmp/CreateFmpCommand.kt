@@ -8,4 +8,5 @@ data class CreateFmpCommand(
     val createdBy: UUID,
     val numeroPret: String,
     val garantieRef: String?,
+    val objetFinancement: String? = null,
 )

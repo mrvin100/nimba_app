@@ -20,6 +20,8 @@ data class FmpInfo(
     val creditCaseId: UUID,
     val numeroPret: String,
     val garantieRef: String?,
+    /** What the financing is for, ending the committee decision (« pour l’acquisition de … »). */
+    val objetFinancement: String? = null,
     val createdBy: UUID,
     val createdAt: Instant,
     val caseNumber: String,

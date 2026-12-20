@@ -120,10 +120,10 @@ class AnalysisSheetDocxExportTest(
         // Cover + avis blocks.
         assertContains(text, "INFORMATIONS SUR LA DEMANDE")
         assertContains(text, "INFORMATIONS INTERNES")
-        assertContains(text, "PROPOSITIONS DE DECISION DE L'ANALYSTE")
+        assertContains(text, "PROPOSITIONS DE DECISION DE L’ANALYSTE")
         assertContains(text, "AVIS DE LA DIRECTION RECHERCHE ET INVESTISSEMENT")
         // Piliers in document order with the real headings.
-        assertContains(text, "PILIER 1 : CONNAISSANCE DE L'ENTREPRISE")
+        assertContains(text, "PILIER 1 : CONNAISSANCE DE L’ENTREPRISE")
         assertContains(text, "PILIER 2 : ANALYSE DU MARCHE")
         assertContains(text, "PILIER 3 : ANALYSE FINANCIERE")
         assertContains(text, "4. SYNTHESE DES RISQUES ET PRESENTATION DES SURETES")
@@ -177,7 +177,7 @@ class AnalysisSheetDocxExportTest(
 
         val text = allText(export.export(caseId).content)
 
-        assertContains(text, "PILIER 1 : CONNAISSANCE DE L'ENTREPRISE")
+        assertContains(text, "PILIER 1 : CONNAISSANCE DE L’ENTREPRISE")
         assertContains(text, "1.16 SYNTHÈSE SUR LA CONNAISSANCE DE LA RELATION")
         assertContains(text, "RAS")
     }

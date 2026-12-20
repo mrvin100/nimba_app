@@ -11,6 +11,7 @@ import com.nimba.pv.PvDebat
 import com.nimba.pv.PvGuaranteeSnapshot
 import com.nimba.pv.PvModuleApi
 import com.nimba.pv.PvStatus
+import com.nimba.shared.WordText
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment
 import org.apache.poi.xwpf.usermodel.UnderlinePatterns
 import org.apache.poi.xwpf.usermodel.XWPFDocument
@@ -286,7 +287,7 @@ class PvDocxExportService(
         run.fontSize = size
         run.isBold = bold
         if (underline) run.underline = UnderlinePatterns.SINGLE
-        run.setText(text)
+        run.setText(WordText.typographic(text))
     }
 
     private fun paragraph(

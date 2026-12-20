@@ -17,10 +17,12 @@ import com.nimba.creditcase.ClientIdentityInfo
 import com.nimba.creditcase.ConditionsDeBanqueInfo
 import com.nimba.creditcase.CreditCaseInfo
 import com.nimba.creditcase.CreditCaseModuleApi
+import com.nimba.creditcase.FaVariant
 import com.nimba.creditcase.getOrThrow
 import com.nimba.guarantee.GuaranteeInfo
 import com.nimba.guarantee.GuaranteeKind
 import com.nimba.guarantee.GuaranteeModuleApi
+import com.nimba.shared.WordText
 import org.apache.poi.util.Units
 import org.apache.poi.xwpf.usermodel.Document
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment
@@ -262,8 +264,37 @@ class AnalysisSheetDocxExportService(
         if (sections.isEmpty()) return
         spacer(document)
         pilierHeading(document, pilierTitle(pilier), centered = false)
-        sections.forEach { section -> renderSection(document, section, ctx) }
+        val variant = CaseTypePolicies.find(ctx.case.productType, ctx.case.contractType)?.faVariant
+        sections.forEach { section ->
+            groupHeadingsBefore(section.key, variant).forEach { sectionHeading(document, it.uppercase(Locale.FRENCH)) }
+            renderSection(document, section, ctx)
+        }
     }
+
+    /**
+     * The models' grouping titles that carry no content of their own, printed
+     * just before the first section they group: « 1.1 PRESENTATION DE
+     * L’ENTREPRISE » above 1.1.1, « 1.14 TENUE DES ENGAGEMENTS » and « 1.14.1
+     * LES ENGAGEMENTS BANCAIRES » above 1.14.1.1, and so on.
+     */
+    private fun groupHeadingsBefore(
+        key: FaSectionKey,
+        variant: FaVariant?,
+    ): List<String> =
+        when (key) {
+            FaSectionKey.PILIER1_INFOS_GENERALES -> listOf("1.1 Présentation de l'entreprise")
+            FaSectionKey.PILIER1_ENGAGEMENTS_NOS_LIVRES -> listOf("1.14 Tenue des engagements", "1.14.1 Les engagements bancaires")
+            FaSectionKey.PILIER1_BILAN -> listOf("1.15 Situation financière")
+            FaSectionKey.PILIER2_MARCHE_SECTEUR -> listOf("2.1 Analyse du marché")
+            FaSectionKey.PILIER3_BESOINS ->
+                if (variant == FaVariant.LEASING_SANS_CONTRAT) {
+                    listOf("3.1 Justificatifs et analyse des besoins exprimés")
+                } else {
+                    listOf("3.1 Le cash")
+                }
+            FaSectionKey.PILIER3_HYPOTHESE_H1 -> listOf("3.2 Compte d'exploitation prévisionnel du contrat (Convention)")
+            else -> emptyList()
+        }
 
     private fun pilierTitle(pilier: FaPilier): String =
         when (pilier) {
@@ -758,7 +789,7 @@ class AnalysisSheetDocxExportService(
         run.isBold = bold
         run.isItalic = italic
         if (underline) run.underline = UnderlinePatterns.SINGLE
-        run.setText(text)
+        run.setText(WordText.typographic(text))
     }
 
     private fun paragraph(
