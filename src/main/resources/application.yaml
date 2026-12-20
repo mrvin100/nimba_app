@@ -179,6 +179,12 @@ nimba:
     access-key: ${MINIO_ACCESS_KEY:nimba}
     secret-key: ${MINIO_SECRET_KEY:nimba-secret}
     bucket: ${MINIO_BUCKET:nimba}
+  storage:
+    # Where uploaded files live: `minio` (the S3-compatible service above) or
+    # `filesystem` (a folder on this machine, for the single-laptop desktop server
+    # where no MinIO runs). Files keep the same keys in both.
+    backend: ${STORAGE_BACKEND:minio}
+    root: ${STORAGE_ROOT:storage/objects}
 
 storage:
   # Local filesystem root where original uploaded CSV files are retained for audit

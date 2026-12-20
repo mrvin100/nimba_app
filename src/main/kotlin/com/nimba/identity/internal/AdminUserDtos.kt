@@ -37,6 +37,12 @@ data class AdminUserResponse(
     val admin: Boolean,
     val memberships: List<MembershipPayload>,
     val createdAt: Instant,
+    /**
+     * The set-password link's path (`/set-password?token=…`), only when e-mail is
+     * off and an invitation or reset was just issued: the admin copies it and hands
+     * it to the user. Null otherwise, the link then goes by e-mail.
+     */
+    val setPasswordPath: String? = null,
 )
 
 internal fun User.toAdminResponse(): AdminUserResponse =

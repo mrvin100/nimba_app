@@ -39,8 +39,8 @@ class AdminUserService(
             } catch (ex: DataIntegrityViolationException) {
                 throw ResponseStatusException(HttpStatus.CONFLICT, "Un compte existe déjà avec cette adresse e-mail", ex)
             }
-        invitations.invite(saved)
-        return saved.toAdminResponse()
+        val setPasswordPath = invitations.invite(saved)
+        return saved.toAdminResponse().copy(setPasswordPath = setPasswordPath)
     }
 
     @Transactional
@@ -72,8 +72,8 @@ class AdminUserService(
     @Transactional
     fun resetPassword(id: UUID): AdminUserResponse {
         val user = users.getOrThrow(id, USER_NOT_FOUND)
-        invitations.resetPassword(user)
-        return user.toAdminResponse()
+        val setPasswordPath = invitations.resetPassword(user)
+        return user.toAdminResponse().copy(setPasswordPath = setPasswordPath)
     }
 
     companion object {
