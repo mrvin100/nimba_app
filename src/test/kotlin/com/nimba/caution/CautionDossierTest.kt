@@ -225,7 +225,7 @@ class CautionDossierTest(
 
         val text = docText(export.export(document.id).content)
 
-        assertContains(text, "MINISTERE DE L'ELEVAGE") // bénéficiaire inherited from the dossier
+        assertContains(text, "MINISTERE DE L’ELEVAGE") // bénéficiaire inherited from the dossier
         assertContains(text, "306 000 000") // montant, the document's own specific field
         assertContains(text, "13 Mai 2026") // dateExpiration, the document's own specific field
     }
@@ -316,8 +316,12 @@ class CautionDossierTest(
         assertContains(text, "III. CONDITIONS DE BANQUE :")
         // The conditions are printed from the dossier's fee schedule, not from a
         // free-text field: the letter and the Fiche state the same rule by construction.
-        assertContains(text, "Com. d'engagement : 1% Min GNF 1 000 000 ;")
-        assertContains(text, "Frais de délivrance : 0,1% Min GNF 500 000 ;")
+        // The letter's own wording and order: engagement, délivrance, caution, attestation.
+        assertContains(text, "Com. d’engagement : 1% Flat HT min GNF 1 000 000 ;")
+        assertContains(text, "Frais de délivrance : 0,1% HT min GNF 500 000 ;")
+        assertContains(text, "Frais de caution : 1% HT min GNF 1 000 000 / Trimestre indivisible ;")
+        assertContains(text, "Frais Attestation : 0,1% HT min GNF 1 000 000.")
+        assertTrue(text.indexOf("Frais de délivrance") < text.indexOf("Frais de caution"))
         assertContains(text, "QUENTIN DETCHENOU")
     }
 
@@ -363,17 +367,17 @@ class CautionDossierTest(
 
         // Each document picks the objet line at its lot's rank, nothing retyped on it.
         val lot4Text = docText(export.export(afcFor("Lot 4").id).content)
-        assertContains(lot4Text, "Travaux de construction d'un marché à bétail a Kankan Lot4")
-        assertTrue(!lot4Text.contains("N'zérékoré"))
+        assertContains(lot4Text, "Travaux de construction d’un marché à bétail a Kankan Lot4")
+        assertTrue(!lot4Text.contains("N’zérékoré"))
 
         val lot8Text = docText(export.export(afcFor("Lot 8").id).content)
-        assertContains(lot8Text, "Travaux de construction d'un marché à bétail a N'zérékoré Lot8")
+        assertContains(lot8Text, "Travaux de construction d’un marché à bétail a N’zérékoré Lot8")
         assertTrue(!lot8Text.contains("Kankan"))
 
         // Section 3 lists them lot by lot when the wordings differ.
         val fiche = docText(export.exportDossierFiche(dossier.id).content)
-        assertContains(fiche, "Lot 4 : Travaux de construction d'un marché à bétail a Kankan Lot4")
-        assertContains(fiche, "Lot 8 : Travaux de construction d'un marché à bétail a N'zérékoré Lot8")
+        assertContains(fiche, "Lot 4 : Travaux de construction d’un marché à bétail a Kankan Lot4")
+        assertContains(fiche, "Lot 8 : Travaux de construction d’un marché à bétail a N’zérékoré Lot8")
     }
 
     @Test
@@ -478,7 +482,7 @@ class CautionDossierTest(
         val result = export.exportDossierFiche(dossier.id)
         val text = docText(result.content)
 
-        assertContains(text, "FICHE D'APPROBATION DE CAUTION DE SOUMISSION")
+        assertContains(text, "FICHE D’APPROBATION DE CAUTION DE SOUMISSION")
         assertContains(text, "1- PRESENTATION DU CLIENT")
         assertContains(text, "SOCIETE GUINEE BATI BUSINESS SARL")
         assertContains(text, "DGA3")
@@ -549,7 +553,7 @@ class CautionDossierTest(
 
         val text = docText(export.exportDossierNotification(dossier.id).content)
 
-        assertContains(text, "A l'Attention de la Directrice Administrative")
+        assertContains(text, "A l’Attention de la Directrice Administrative")
         assertContains(text, "Madame,")
         // An unset letter reference prints the paper form's blank, not "RAS", with
         // the year of the letter's own issue date.

@@ -51,6 +51,7 @@ class FmpModuleApiService(
                     createdBy = command.createdBy,
                     numeroPret = command.numeroPret,
                     garantieRef = command.garantieRef?.takeIf { it.isNotBlank() },
+                    objetFinancement = command.objetFinancement?.trim()?.takeIf { it.isNotBlank() },
                 ),
             )
         return saved.toInfo(case, pv)
@@ -67,6 +68,7 @@ class FmpModuleApiService(
             creditCaseId = creditCaseId,
             numeroPret = numeroPret,
             garantieRef = garantieRef,
+            objetFinancement = objetFinancement,
             createdBy = createdBy,
             createdAt = createdAt,
             caseNumber = case.caseNumber,

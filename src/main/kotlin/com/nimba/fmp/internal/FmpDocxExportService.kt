@@ -7,10 +7,10 @@ import com.nimba.creditcase.getOrThrow
 import com.nimba.fmp.FmpInfo
 import com.nimba.fmp.FmpModuleApi
 import com.nimba.guarantee.GuaranteeKind
+import com.nimba.shared.WordText
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment
 import org.apache.poi.xwpf.usermodel.XWPFDocument
 import org.apache.poi.xwpf.usermodel.XWPFParagraph
-import org.apache.poi.xwpf.usermodel.XWPFTable
 import org.apache.poi.xwpf.usermodel.XWPFTableCell
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -59,11 +59,8 @@ class FmpDocxExportService(
         val document = XWPFDocument()
         setUpPage(document)
         repeat(4) { spacer(document) }
-        renderTitle(document)
-        renderReference(document, fmp)
-        renderIdentityRow(document, fmp)
-        sectionHeading(document, "DECISION DU COMITE :")
-        renderAccordParagraph(document, fmp, currency)
+        renderHeaderAndIdentity(document, fmp)
+        renderDecision(document, fmp, currency)
         sectionHeading(document, "ARTICULATION DES FINANCEMENTS")
         renderArticulation(document, fmp.articulation, currency)
         renderGarantiesEtConditions(document, fmp, currency)
@@ -78,55 +75,89 @@ class FmpDocxExportService(
         return FmpExport("fmp-${fmp.caseNumber}.docx", bytes)
     }
 
-    private fun renderTitle(document: XWPFDocument) {
-        val title = document.createParagraph()
-        title.alignment = ParagraphAlignment.CENTER
-        title.spacingAfter = 200
-        run(title, "FICHE DE MISE EN PLACE EN LOYER", bold = true, size = TITLE_SIZE)
-    }
-
-    private fun renderReference(
+    /**
+     * The model's single table: a first row with the bank's name, the title and
+     * the loan and guarantee references, then the unité/client/compte/cotation/GFC
+     * header and its values.
+     */
+    private fun renderHeaderAndIdentity(
         document: XWPFDocument,
         fmp: FmpInfo,
     ) {
-        val table = document.createTable(1, 2)
+        val headers = listOf("UNITE", "CLIENT", "N° COMPTE", "COTATION", "GFC EN CHARGE DU DOSSIER")
+        val values =
+            listOf(
+                fmp.identite.agence
+                    ?.uppercase(Locale.FRENCH)
+                    .orRas(),
+                fmp.clientName,
+                fmp.accountNumber.orRas(),
+                fmp.identite.cotationActuelle.orRas(),
+                fmp.gfcEnCharge,
+            )
+        val table = document.createTable(3, headers.size)
         table.setWidth("100%")
-        borderless(table)
-        setCell(table.getRow(0).getCell(0), "N° Prêt : ${fmp.numeroPret}")
-        setCell(table.getRow(0).getCell(1), "Garantie : ${fmp.garantieRef.orRas()}")
+
+        // First row: bank name | title (two columns) | references (two columns).
+        val top = table.getRow(0)
+        setCell(top.getCell(0), BANK_NAME, bold = true)
+        setCell(top.getCell(1), "FICHE DE MISE EN PLACE EN LOYER", bold = true, size = TITLE_SIZE)
+        top
+            .getCell(1)
+            .paragraphs
+            .first()
+            .alignment = ParagraphAlignment.CENTER
+        val references = top.getCell(3)
+        setCell(references, "N° Prêt : ${fmp.numeroPret}", bold = true)
+        cellTitle(references, "Garantie : ${fmp.garantieRef.orRas()}")
+        span(top.getCell(1), 2)
+        span(references, 2)
+        top.removeCell(4)
+        top.removeCell(2)
+
+        headers.forEachIndexed { index, header -> setCell(table.getRow(1).getCell(index), header, bold = true) }
+        values.forEachIndexed { index, value -> setCell(table.getRow(2).getCell(index), value) }
         spacer(document)
     }
 
-    private fun renderIdentityRow(
-        document: XWPFDocument,
-        fmp: FmpInfo,
+    /** Widens a cell over [columns] grid columns. */
+    private fun span(
+        cell: XWPFTableCell,
+        columns: Int,
     ) {
-        dataTable(
-            document,
-            listOf("UNITE", "CLIENT", "N° COMPTE", "COTATION", "GFC EN CHARGE DU DOSSIER"),
-            listOf(
-                listOf(
-                    fmp.identite.agence.orRas(),
-                    fmp.clientName,
-                    fmp.accountNumber.orRas(),
-                    fmp.identite.cotationActuelle.orRas(),
-                    fmp.gfcEnCharge,
-                ),
-            ),
-        )
+        val tcPr = cell.ctTc.tcPr ?: cell.ctTc.addNewTcPr()
+        (if (tcPr.isSetGridSpan) tcPr.gridSpan else tcPr.addNewGridSpan()).`val` = BigInteger.valueOf(columns.toLong())
     }
 
-    private fun renderAccordParagraph(
+    /**
+     * The committee's decision, framed as on the model: « DECISION DU COMITE :
+     * Le comité marque son accord pour un financement via leasing de GNF … sur
+     * une durée de 24 mois pour l’acquisition de … ».
+     */
+    private fun renderDecision(
         document: XWPFDocument,
         fmp: FmpInfo,
         currency: String,
     ) {
-        val intro = document.createParagraph()
-        intro.alignment = ParagraphAlignment.BOTH
+        val purpose =
+            fmp.objetFinancement
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { if (it.startsWith("pour ")) " $it" else " pour $it" }
+        val table = document.createTable(1, 1)
+        table.setWidth("100%")
+        val paragraph =
+            table
+                .getRow(0)
+                .getCell(0)
+                .paragraphs
+                .first()
+        paragraph.alignment = ParagraphAlignment.BOTH
+        run(paragraph, "DECISION DU COMITE : ", bold = true)
         run(
-            intro,
+            paragraph,
             "Le comité marque son accord pour un financement via leasing de $currency ${grouped(fmp.articulation.loanAmount)} " +
-                "sur une durée de ${fmp.articulation.durationMonths} mois.",
+                "sur une durée de ${fmp.articulation.durationMonths} mois${purpose.orEmpty()}.",
         )
         spacer(document)
     }
@@ -170,23 +201,26 @@ class FmpDocxExportService(
         }
 
         val conditionsCell = table.getRow(1).getCell(1)
-        conditionsLines(fmp.conditionsDeBanque, fmp.articulation.durationMonths, currency).forEach { cellText(conditionsCell, it) }
+        conditionsLines(fmp.conditionsDeBanque, fmp.articulation, currency).forEach { cellText(conditionsCell, it) }
         spacer(document)
     }
 
     private fun conditionsLines(
         conditions: ConditionsDeBanqueInfo,
-        durationMonths: Int,
+        articulation: ScheduleSummary,
         currency: String,
     ): List<String> {
-        val lines =
-            mutableListOf(
-                "Taux : ${pct(conditions.tauxInteretPct)}",
+        val durationMonths = articulation.durationMonths
+        val lines = mutableListOf("Taux : ${pct(conditions.tauxInteretPct)}")
+        articulation.premierLoyerTtc?.let { lines += "Premier loyer TTC : $currency ${grouped(it)} ;" }
+        articulation.loyerMensuelHt?.let { lines += "Loyer mensuel HT : $currency ${grouped(it)} ;" }
+        lines +=
+            listOf(
                 "Frais de mise en place : ${pct(conditions.fraisMiseEnPlacePct)} HT;",
                 "Com d'engagement : ${pct(conditions.comEngagementPct)} HT;",
                 "Frais d'études de dossiers : ${pct(conditions.fraisEtudesPct)} HT;",
             )
-        fraisDiversItems(conditions.fraisDivers).forEach { lines += "${it.label} : $currency ${grouped(it.montant)}" }
+        fraisDiversItems(conditions.fraisDivers).forEach { lines += "${it.label} : $currency ${grouped(it.montant)} HT" }
         lines += "Durée du leasing : $durationMonths mois ;"
         lines += "Loyers : Mensuel"
         return lines
@@ -221,7 +255,7 @@ class FmpDocxExportService(
         run.fontFamily = FONT
         run.fontSize = size
         run.isBold = bold
-        run.setText(text)
+        run.setText(WordText.typographic(text))
     }
 
     private fun spacer(document: XWPFDocument) {
@@ -256,9 +290,10 @@ class FmpDocxExportService(
         cell: XWPFTableCell,
         text: String,
         bold: Boolean = false,
+        size: Int = BODY_SIZE,
     ) {
         val p = cell.paragraphs.first()
-        run(p, text, bold = bold)
+        run(p, text, bold = bold, size = size)
     }
 
     private fun cellTitle(
@@ -295,15 +330,6 @@ class FmpDocxExportService(
         run(p, text)
     }
 
-    private fun borderless(table: XWPFTable) {
-        table.setTopBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "auto")
-        table.setBottomBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "auto")
-        table.setLeftBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "auto")
-        table.setRightBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "auto")
-        table.setInsideHBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "auto")
-        table.setInsideVBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "auto")
-    }
-
     // ---- Value formatting -------------------------------------------------------------
 
     private fun String?.orRas(): String = this?.takeIf { it.isNotBlank() } ?: "RAS"
@@ -329,5 +355,6 @@ class FmpDocxExportService(
         const val FONT = "Tahoma"
         const val BODY_SIZE = 11
         const val TITLE_SIZE = 14
+        const val BANK_NAME = "Afriland First Bank Guinée"
     }
 }

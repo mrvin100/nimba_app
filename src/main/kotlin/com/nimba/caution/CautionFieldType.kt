@@ -73,6 +73,14 @@ object CautionFieldRegistry {
     val SHARED_FIELDS =
         listOf(
             CautionFieldDefinition("beneficiaire", "Bénéficiaire (Maître d'ouvrage)", CautionFieldType.TEXT),
+            // How the attestations address the beneficiary: « Adressée au : MINISTERE… »,
+            // « Adressée à l’ELECTRICITE… ». The name alone cannot tell the article.
+            CautionFieldDefinition(
+                "beneficiaireArticle",
+                "Article devant le bénéficiaire (au, à la, à l’, aux)",
+                CautionFieldType.TEXT,
+                optional = true,
+            ),
             CautionFieldDefinition("referenceAppelOffres", "Référence de l'appel d'offres", CautionFieldType.TEXT),
             CautionFieldDefinition("objetMarche", "Objet du marché", CautionFieldType.TEXT),
             CautionFieldDefinition("numeroCompte", "Numéro de compte", CautionFieldType.TEXT),

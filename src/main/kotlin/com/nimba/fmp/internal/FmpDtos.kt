@@ -17,18 +17,21 @@ data class CreateFmpRequest(
     val numeroPret: String,
     @field:Size(max = 100, message = "100 caractères maximum")
     val garantieRef: String?,
+    @field:Size(max = 500, message = "500 caractères maximum")
+    val objetFinancement: String? = null,
 )
 
 internal fun CreateFmpRequest.toCommand(
     creditCaseId: UUID,
     createdBy: UUID,
-): CreateFmpCommand = CreateFmpCommand(creditCaseId, createdBy, numeroPret, garantieRef)
+): CreateFmpCommand = CreateFmpCommand(creditCaseId, createdBy, numeroPret, garantieRef, objetFinancement)
 
 data class FmpResponse(
     val id: UUID,
     val creditCaseId: UUID,
     val numeroPret: String,
     val garantieRef: String?,
+    val objetFinancement: String?,
     val createdAt: Instant,
     val caseNumber: String,
     val clientName: String,
@@ -46,6 +49,7 @@ internal fun FmpInfo.toResponse(): FmpResponse =
         creditCaseId = creditCaseId,
         numeroPret = numeroPret,
         garantieRef = garantieRef,
+        objetFinancement = objetFinancement,
         createdAt = createdAt,
         caseNumber = caseNumber,
         clientName = clientName,

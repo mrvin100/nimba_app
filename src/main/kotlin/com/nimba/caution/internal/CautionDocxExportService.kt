@@ -13,6 +13,8 @@ import com.nimba.client.ClientModuleApi
 import com.nimba.client.getOrThrow
 import com.nimba.identity.IdentityModuleApi
 import com.nimba.identity.OrganizationLogo
+import com.nimba.shared.BankIdentityProperties
+import com.nimba.shared.WordText
 import com.nimba.shared.amountInWords
 import org.apache.poi.util.Units
 import org.apache.poi.xwpf.usermodel.Document
@@ -76,6 +78,7 @@ class CautionDocxExportService(
     private val cautions: CautionModuleApi,
     private val clients: ClientModuleApi,
     private val identity: IdentityModuleApi,
+    private val bank: BankIdentityProperties,
     private val clock: Clock,
 ) {
     private val shortDate = DateTimeFormatter.ofPattern("dd-MM-uu")
@@ -359,15 +362,10 @@ class CautionDocxExportService(
         mixedParagraph(
             document,
             plain("A la demande du Maître d'ouvrage, nous "),
-            bold("Afriland First Bank Guinée S.A."),
+            bold(bank.legalName),
             plain(", Société Anonyme au Capital de "),
-            bold("GNF 200 000 000 000"),
-            plain(
-                ", dont le Siège Social est à Almamya-Commune de Kaloum, B.P. : 343, Conakry - République de Guinée, " +
-                    "inscrite sur la liste des banques et établissements financiers sous le numéro 021 et immatriculée " +
-                    "au Registre de Commerce et du Crédit Mobilier de Conakry sous le numéro GC–KAL/040.445A/2012 du " +
-                    "17 Mai 2012, représentée par ",
-            ),
+            bold(bank.capital),
+            plain("${bank.registrationClause()}, représentée par "),
             bold(signatoryLabel(c, 1)),
             plain(" et "),
             bold(signatoryLabel(c, 2)),
@@ -461,7 +459,7 @@ class CautionDocxExportService(
 
         mixedParagraph(
             document,
-            plain("Adressée à "),
+            plain(addressedTo(c, withColon = false)),
             bold(c["beneficiaire"].orRas()),
             alignment = ParagraphAlignment.CENTER,
         )
@@ -474,15 +472,10 @@ class CautionDocxExportService(
         mixedParagraph(
             document,
             plain("Nous soussignés, "),
-            bold("Afriland First Bank Guinée S.A."),
+            bold(bank.legalName),
             plain(", Société Anonyme au Capital de "),
-            bold("GNF 200 000 000 000"),
-            plain(
-                ", dont le Siège Social est à Almamya - Commune de Kaloum, B.P. : 343, Conakry - République de Guinée, " +
-                    "inscrite sur la liste des banques et établissements financiers sous le numéro 021 et immatriculée " +
-                    "au Registre de Commerce et du Crédit Mobilier de Conakry sous le numéro GC – KAL/040.445A/2012 du " +
-                    "17 Mai 2012, représentée par ",
-            ),
+            bold(bank.capital),
+            plain("${bank.registrationClause()}, représentée par "),
             bold(signatoryLabel(c, 1)),
             plain(" et "),
             bold(signatoryLabel(c, 2)),
@@ -504,7 +497,7 @@ class CautionDocxExportService(
                             "est titulaire du compte N°",
                     ),
                 )
-                add(bold(snapshot.accountNumber.orRas()))
+                add(bold(snapshot.accountNumber?.let(WordText::bankAccount).orRas()))
                 add(plain(" ouvert dans nos livres à l'Agence ${snapshot.agence.orRas()}."))
             }
         mixedParagraph(document, *certifySegments.toTypedArray())
@@ -522,6 +515,21 @@ class CautionDocxExportService(
         addRun(faitLe, "Fait à Conakry, le ${fmtLong(c["dateEmission"])}", bold = true)
         spacer(document)
         renderSignatureBlock(document, c)
+    }
+
+    /**
+     * « Adressée à l’ELECTRICITE DE GUINEE » (ACF) or « Adressée au : MINISTERE
+     * DE L’ELEVAGE » (AFC): the article the DCM entered for the beneficiary,
+     * « à » when none was, then the colon the AFC model prints.
+     */
+    private fun addressedTo(
+        content: Map<String, String>,
+        withColon: Boolean,
+    ): String {
+        val article = content["beneficiaireArticle"]?.trim()?.takeIf { it.isNotEmpty() } ?: "à"
+        val colon = if (withColon) " :" else ""
+        val glued = article.endsWith("'") || article.endsWith("’")
+        return "Adressée $article$colon${if (glued && !withColon) "" else " "}"
     }
 
     // ---- Attestation de Facilité de Crédit (AFC) ---------------------------------------
@@ -546,7 +554,7 @@ class CautionDocxExportService(
 
         mixedParagraph(
             document,
-            plain("Adressée à "),
+            plain(addressedTo(c, withColon = true)),
             bold(c["beneficiaire"].orRas()),
             alignment = ParagraphAlignment.CENTER,
         )
@@ -555,15 +563,10 @@ class CautionDocxExportService(
         mixedParagraph(
             document,
             plain("Nous soussignés, "),
-            bold("Afriland First Bank Guinée S.A."),
+            bold(bank.legalName),
             plain(", Société Anonyme au Capital de "),
-            bold("GNF 200 000 000 000"),
-            plain(
-                ", dont le Siège Social est à Almamya - Commune de Kaloum, B.P. : 343, Conakry - République de Guinée, " +
-                    "inscrite sur la liste des banques et établissements financiers sous le numéro 021 et immatriculée " +
-                    "au Registre de Commerce et du Crédit Mobilier de Conakry sous le numéro GC – KAL/040.445A/2012 du " +
-                    "17 Mai 2012, représentée par ",
-            ),
+            bold(bank.capital),
+            plain("${bank.registrationClause()}, représentée par "),
             bold(signatoryLabel(c, 1)),
             plain(" et "),
             bold(signatoryLabel(c, 2)),
@@ -622,13 +625,10 @@ class CautionDocxExportService(
         mixedParagraph(
             document,
             plain("Nous, "),
-            bold("Afriland First Bank Guinée S.A."),
+            bold(bank.legalName),
             plain(", Société Anonyme au Capital de "),
-            bold("GNF 200 000 000 000"),
-            plain(
-                ", dont le Siège Social est à Almamya - Commune de Kaloum, B.P. : 343, Conakry - République de Guinée, " +
-                    "représentée par ",
-            ),
+            bold(bank.capital),
+            plain(", dont le Siège Social est à ${bank.headOffice}, représentée par "),
             bold(signatoryLabel(c, 1)),
             plain(" et "),
             bold(signatoryLabel(c, 2)),
@@ -756,7 +756,13 @@ class CautionDocxExportService(
         // the conditions the client is notified of and the ones the bank bills on
         // are one and the same entry, never two.
         boldHeading(document, "III. CONDITIONS DE BANQUE :")
-        CautionFeeSchedule.linesOf(content).forEach { line -> labelledLine(document, "${line.describeAsCondition(currency)} ;") }
+        // The letter lists the fees in its own order (engagement, délivrance,
+        // caution, attestation) and closes the list with a full stop.
+        val letterLines = CautionFeeSchedule.linesOf(content).sortedBy { it.letterOrder }
+        letterLines.forEachIndexed { index, line ->
+            val end = if (index == letterLines.lastIndex) "." else " ;"
+            labelledLine(document, "${line.describeAsCondition(currency)}$end")
+        }
 
         paragraph(
             document,
@@ -1388,7 +1394,7 @@ class CautionDocxExportService(
         run.fontFamily = FONT
         run.fontSize = size
         run.isBold = bold
-        run.setText(text)
+        run.setText(WordText.typographic(text))
     }
 
     private fun paragraph(

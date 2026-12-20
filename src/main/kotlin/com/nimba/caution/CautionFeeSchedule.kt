@@ -37,6 +37,12 @@ data class CautionFeeLine(
     val minimum: BigDecimal,
     val base: CautionFeeBase,
     val taxRatePercent: BigDecimal,
+    /** What the letter adds after the rate: « Flat HT » for the commitment fee, « HT » elsewhere. */
+    val letterQualifier: String = "HT",
+    /** What the letter adds after the floor, e.g. « / Trimestre indivisible » for the caution fee. */
+    val letterSuffix: String = "",
+    /** The line's place in the notification letter, which lists the fees in its own order. */
+    val letterOrder: Int = 0,
 ) {
     /**
      * The printed left-hand label of the Fiche's section 6 and of the
@@ -47,7 +53,8 @@ data class CautionFeeLine(
     fun describe(currency: String): String = "$label = ${rule(currency)}"
 
     /** The same rule phrased for the notification letter, whose labels are bolded up to the colon. */
-    fun describeAsCondition(currency: String): String = "$letterLabel : ${rule(currency)}"
+    fun describeAsCondition(currency: String): String =
+        "$letterLabel : ${plain(rulePercent)}% $letterQualifier min $currency ${grouped(minimum)}$letterSuffix"
 
     private fun rule(currency: String): String = "${plain(rulePercent)}% Min $currency ${grouped(minimum)}"
 
@@ -93,6 +100,8 @@ object CautionFeeSchedule {
                 minimum = BigDecimal("1000000"),
                 base = CautionFeeBase.CAUTION,
                 taxRatePercent = BigDecimal("13"),
+                letterQualifier = "Flat HT",
+                letterOrder = 0,
             ),
             CautionFeeLine(
                 key = "bareme_1",
@@ -102,6 +111,8 @@ object CautionFeeSchedule {
                 minimum = BigDecimal("1000000"),
                 base = CautionFeeBase.CAUTION,
                 taxRatePercent = BigDecimal("18"),
+                letterSuffix = " / Trimestre indivisible",
+                letterOrder = 2,
             ),
             CautionFeeLine(
                 key = "bareme_2",
@@ -111,15 +122,17 @@ object CautionFeeSchedule {
                 minimum = BigDecimal("500000"),
                 base = CautionFeeBase.CAUTION,
                 taxRatePercent = BigDecimal("13"),
+                letterOrder = 1,
             ),
             CautionFeeLine(
                 key = "bareme_3",
                 label = "F. ATTESTATION",
-                letterLabel = "Frais d'attestation",
+                letterLabel = "Frais Attestation",
                 rulePercent = BigDecimal("0.1"),
                 minimum = BigDecimal("1000000"),
                 base = CautionFeeBase.ATTESTATION,
                 taxRatePercent = BigDecimal("18"),
+                letterOrder = 3,
             ),
         )
 

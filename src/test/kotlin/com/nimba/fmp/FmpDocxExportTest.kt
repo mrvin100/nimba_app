@@ -122,7 +122,15 @@ class FmpDocxExportTest(
     fun `exports the FMP as the replica structure`() {
         val caseId = dossierWithFinalPv()
         val dcm = memberId("fmp-export-gen-dcm@banque.test", Department.DCM)
-        fmps.create(CreateFmpCommand(caseId, dcm, "PRET-2026-042", "GAR-042"))
+        fmps.create(
+            CreateFmpCommand(
+                caseId,
+                dcm,
+                "PRET-2026-042",
+                "GAR-042",
+                "l'acquisition de 02 camions citernes pour le transport de carburant",
+            ),
+        )
 
         val result = export.export(caseId)
         val text = allText(result.content)
@@ -133,6 +141,11 @@ class FmpDocxExportTest(
         assertContains(text, "GAR-042")
         assertContains(text, "OUSMANE CAMARA ET FRERES")
         assertContains(text, "DECISION DU COMITE")
+        assertContains(text, "Afriland First Bank Guinée")
+        // The decision ends with what the financing is for, as on the model.
+        assertContains(text, "sur une durée de 1 mois pour l’acquisition de 02 camions citernes pour le transport de carburant.")
+        assertContains(text, "Premier loyer TTC : GNF 1 000 ;")
+        assertContains(text, "Loyer mensuel HT : GNF 1 000 ;")
         assertContains(text, "2 465 552 614")
         assertContains(text, "ARTICULATION DES FINANCEMENTS")
         assertContains(text, "Leasing")

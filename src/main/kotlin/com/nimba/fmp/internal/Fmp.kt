@@ -29,6 +29,8 @@ class Fmp(
     val numeroPret: String,
     @Column(name = "garantie_ref", updatable = false)
     val garantieRef: String? = null,
+    @Column(name = "objet_financement", updatable = false, length = 500)
+    val objetFinancement: String? = null,
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
