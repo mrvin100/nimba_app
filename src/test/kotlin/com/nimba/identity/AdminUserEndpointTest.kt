@@ -101,6 +101,9 @@ class AdminUserEndpointTest(
         // Consume the invitation to set the password, then login succeeds.
         val userId = requireNotNull(users.findByEmail("created@nimba.test")?.id)
         val token = requireNotNull(invitations.findAll().first { it.userId == userId }.token)
+        // E-mail is off here (as on the single-laptop desktop server): the response
+        // carries the set-password link for the admin to hand over.
+        assertContains(create.body(), "\"setPasswordPath\":\"/set-password?token=$token\"")
         val setPassword =
             send(
                 HttpClient.newBuilder().build(),

@@ -37,8 +37,8 @@ class TeamService(
             } catch (ex: DataIntegrityViolationException) {
                 throw ResponseStatusException(HttpStatus.CONFLICT, "Un compte existe déjà avec cette adresse e-mail", ex)
             }
-        invitations.invite(saved)
-        return saved.toAdminResponse()
+        val setPasswordPath = invitations.invite(saved)
+        return saved.toAdminResponse().copy(setPasswordPath = setPasswordPath)
     }
 
     /** The members (role MEMBER) of the directions the caller manages. */
