@@ -82,6 +82,22 @@ tasks.withType<Test> {
     useJUnitPlatform()
 }
 
+// The licence tool below has its own main: name the application's explicitly.
+springBoot {
+    mainClass.set("com.nimba.NimbaApplicationKt")
+}
+
+// The vendor's licence tool (keygen / issue / show), see docs/licence.md:
+// ./gradlew licenceTool --args="issue --key … --holder … --from … --until … --users …"
+tasks.register<JavaExec>("licenceTool") {
+    group = "nimba"
+    description = "Creates the licence key pair, issues and checks Nimba licences."
+    mainClass.set("com.nimba.licensing.tool.LicenceToolKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    workingDir = rootProject.projectDir
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) })
+}
+
 // Code coverage gate. The 70% line-coverage minimum applies to business logic
 // (the domain/application code added per story); the application bootstrap and
 // module marker packages carry no testable logic and are excluded so the rule

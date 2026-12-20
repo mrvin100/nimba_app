@@ -143,6 +143,15 @@ nimba:
     frontend-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:3000}
     # How long an invitation / set-password token stays valid (ISO-8601 duration).
     invitation-ttl: ${INVITATION_TTL:P7D}
+  licence:
+    # The vendor's Ed25519 public key (X.509, base64). Every licence installed by
+    # an administrator must be signed by the matching private key, which only the
+    # vendor keeps (see docs/licence.md). Blank: licensing is not managed and
+    # nothing is restricted.
+    public-key: ${NIMBA_LICENCE_PUBLIC_KEY:}
+    trial-days: ${NIMBA_LICENCE_TRIAL_DAYS:30}
+    grace-days: ${NIMBA_LICENCE_GRACE_DAYS:30}
+    warning-days: ${NIMBA_LICENCE_WARNING_DAYS:30}
   cors:
     # Browser origin(s) allowed to call the API. Locally the frontend is
     # same-origin; in staging/production it is a separate service (e.g. on Render),

@@ -3,6 +3,7 @@ package com.nimba.identity.internal
 import com.nimba.identity.AccountStatus
 import com.nimba.identity.Department
 import com.nimba.identity.DepartmentRole
+import com.nimba.licensing.LicensingModuleApi
 import com.nimba.shared.CurrentUser
 import com.nimba.shared.getOrThrow
 import org.springframework.dao.DataIntegrityViolationException
@@ -22,6 +23,7 @@ class TeamService(
     private val users: UserRepository,
     private val invitations: InvitationService,
     private val currentUser: CurrentUser,
+    private val licences: LicensingModuleApi,
 ) {
     @Transactional
     fun inviteMember(request: InviteMemberRequest): AdminUserResponse {
@@ -29,6 +31,7 @@ class TeamService(
         if (!caller.canInviteInto(request.department)) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Seul un manager de cette direction peut inviter un membre")
         }
+        licences.checkSeats(users.countByStatus(AccountStatus.ACTIVE) + 1)
         val user = User(fullName = request.fullName, email = request.email)
         user.assign(request.department, DepartmentRole.MEMBER)
         val saved =
@@ -65,6 +68,9 @@ class TeamService(
         val target = users.getOrThrow(id, "Utilisateur introuvable")
         if (!target.isManageableMemberFor(managed, caller)) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Vous ne pouvez gérer que les membres de vos directions")
+        }
+        if (status == AccountStatus.ACTIVE && target.status != AccountStatus.ACTIVE) {
+            licences.checkSeats(users.countByStatus(AccountStatus.ACTIVE) + 1)
         }
         target.status = status
         return target.toAdminResponse()
