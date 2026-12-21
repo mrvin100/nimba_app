@@ -5,6 +5,8 @@ replaces the original MVP backlog (`nimba-mvp-backlog.md`), which lived outside
 these repositories. Every change is still tracked as `NIMBA-<n>` in its branch
 name and commit trailers.
 
+Release checklist: [first-release.md](first-release.md).
+
 Repositories: [nimba_app](https://github.com/mrvin100/nimba_app) (API),
 [nimba_web](https://github.com/mrvin100/nimba_web) (web app, Windows app in
 `desktop/`), [nimba_infra](https://github.com/mrvin100/nimba_infra) (Docker

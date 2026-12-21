@@ -40,8 +40,18 @@ and `NIMBA_LICENCE_WARNING_DAYS`.
 
 This writes `nimba-licence-private.key` (keep it secret, with a backup: losing
 it means no new licence can be issued for existing installations) and
-`nimba-licence-public.key`. Put the public key in `nimba.licence.public-key`
-(`src/main/resources/application.yaml`) so every build carries it.
+`nimba-licence-public.key`. The API reads the public key from
+`nimba.licence.public-key`, set by the `NIMBA_LICENCE_PUBLIC_KEY` environment
+variable:
+
+- **Windows app:** paste the content of `nimba-licence-public.key` into the
+  `NIMBA_LICENCE_PUBLIC_KEY` variable of the nimba_web repository (Settings ›
+  Secrets and variables › Actions › Variables). Every release carries it, and
+  publishing refuses to start without it.
+- **Server install (Docker):** set `NIMBA_LICENCE_PUBLIC_KEY` in the API
+  container's environment.
+
+The public key is not a secret; only the private key is.
 
 ## Vendor: issuing a licence
 
