@@ -25,4 +25,5 @@ is two tags with the same name, the API first.
    Installed apps offer the update as soon as they are online.
 
 The Windows app needs a one-time setup first (update signing key, secrets): see
-`desktop/README.md` in `nimba_web`. Licences are separate: see `licence.md`.
+`desktop/README.md` in `nimba_web`, including the `NIMBA_LICENCE_PUBLIC_KEY`
+variable that carries the vendor licence key (see `licence.md`).
