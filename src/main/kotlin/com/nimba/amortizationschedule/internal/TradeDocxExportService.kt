@@ -20,6 +20,7 @@ import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTStyles
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.STTabJc
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.io.ByteArrayInputStream
@@ -71,7 +72,14 @@ class TradeDocxExportService(
             "Décembre",
         )
 
-    @Transactional(readOnly = true)
+    // REQUIRES_NEW: DossierExportService calls this through ScheduleDossierPieces
+    // inside its own read-only transaction. Joining that transaction (the default)
+    // means a case with no account number throws here, Spring marks the SHARED
+    // transaction rollback-only, and the caller's later commit fails with
+    // UnexpectedRollbackException even though it catches this exception and means
+    // to continue with the piece listed as failed (NIMBA-70). A transaction of its
+    // own keeps that rollback from reaching the caller's.
+    @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
     fun export(
         creditCaseId: UUID,
         signatureDate: LocalDate? = null,
