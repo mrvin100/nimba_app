@@ -4,6 +4,7 @@ import com.nimba.TestcontainersConfiguration
 import com.nimba.amortizationschedule.internal.AmortizationSchedule
 import com.nimba.amortizationschedule.internal.AmortizationScheduleLine
 import com.nimba.amortizationschedule.internal.AmortizationScheduleRepository
+import com.nimba.amortizationschedule.internal.TradeGenerationService
 import com.nimba.analysissheet.AnalysisSheetModuleApi
 import com.nimba.analysissheet.CreateAnalysisSheetCommand
 import com.nimba.client.ClientModuleApi
@@ -40,6 +41,7 @@ class DossierExportTest(
     @Autowired private val guarantees: GuaranteeModuleApi,
     @Autowired private val users: UserRepository,
     @Autowired private val passwordEncoder: PasswordEncoder,
+    @Autowired private val tradeGeneration: TradeGenerationService,
 ) {
     private fun driMemberId(): UUID {
         val email = "zip-dri-${UUID.randomUUID()}@banque.test"
@@ -109,5 +111,54 @@ class DossierExportTest(
         assertContains(bordereau, "PV du comité de crédit")
         assertContains(bordereau, "Brouillon (0 étape)")
         assertContains(bordereau, "pièces à compléter")
+    }
+
+    @Test
+    fun `a piece that fails to render does not roll back the whole export`() {
+        val dri = driMemberId()
+        val caseId =
+            creditCases
+                .createCase(
+                    CreateCreditCaseCommand(
+                        seedClient(clients, "Client Sans Compte"),
+                        ProductType.LEASING,
+                        "GNF",
+                        dri,
+                        // No accountNumber: TradeDocxExportService refuses to print a
+                        // lettre de change without one (422), which must not poison the
+                        // export's own transaction (NIMBA-70, UnexpectedRollbackException).
+                        contractType = ContractType.AVEC_CONTRAT,
+                    ),
+                ).id
+        val line =
+            AmortizationScheduleLine(
+                numeroEcheance = "1",
+                dateEcheance = LocalDate.of(2026, 5, 1),
+                interet = BigDecimal("100.0000"),
+                equipement = BigDecimal("900.0000"),
+                assurance = BigDecimal.ZERO,
+                tracking = BigDecimal.ZERO,
+                immatriculation = BigDecimal.ZERO,
+                capital = BigDecimal("900.0000"),
+                loyerHt = BigDecimal("1000.0000"),
+                taxes = BigDecimal.ZERO,
+                loyerTtc = BigDecimal("1000.0000"),
+                capitalRestantDu = BigDecimal.ZERO,
+            )
+        schedules.saveAndFlush(AmortizationSchedule(caseId, 1, "echeancier.csv", dri).apply { addLine(line) })
+        tradeGeneration.generate(caseId)
+
+        val zip = export.export(caseId)
+        val case = creditCases.getOrThrow(caseId)
+        val entries = mutableMapOf<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(zip.content)).use { input ->
+            generateSequence { input.nextEntry }.forEach { entry -> entries[entry.name] = input.readBytes() }
+        }
+        assertTrue(entries.keys.any { it.startsWith("00-bordereau-") && it.endsWith(".docx") }, entries.keys.toString())
+
+        val bordereau =
+            XWPFWordExtractor(XWPFDocument(ByteArrayInputStream(entries.getValue("00-bordereau-${case.caseNumber}.docx")))).text
+        assertContains(bordereau, "Pièce non générée")
+        assertContains(bordereau, "Erreur lors de la génération")
     }
 }
