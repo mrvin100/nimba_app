@@ -50,6 +50,11 @@ class AuthService(
                 throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "Identifiants invalides")
             }
 
+        // A session that already exists (an earlier login on the same browser, or an
+        // id planted before this login) gets a new id, so nobody who knew the old one
+        // shares the authenticated session (session fixation).
+        httpRequest.getSession(false)?.let { httpRequest.changeSessionId() }
+
         val context = SecurityContextHolder.createEmptyContext()
         context.authentication = authentication
         SecurityContextHolder.setContext(context)
