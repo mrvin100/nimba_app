@@ -102,6 +102,8 @@ class CreditCaseModuleApiService(
         val case = creditCases.getOrThrow(id, "Dossier introuvable")
         case.objetFinancement = command.objetFinancement?.trim()?.takeIf { it.isNotEmpty() }
         case.conventionGaranties = command.conventionGaranties
+        case.supplierId = command.supplierId
+        case.numeroContratLeasing = command.numeroContratLeasing?.trim()?.takeIf { it.isNotEmpty() }
         case.updatedAt = Instant.now()
         return infoOf(case)
     }
@@ -214,6 +216,8 @@ internal fun CreditCase.toCreditCaseInfo(client: ClientInfo?): CreditCaseInfo =
         conditionsDeBanque = conditionsOrEmpty().toInfo(),
         objetFinancement = objetFinancement,
         conventionGaranties = conventionGaranties,
+        supplierId = supplierId,
+        numeroContratLeasing = numeroContratLeasing,
     )
 
 /** The client's descriptive fields, as the FA/PV/FMP consume them (a subset of the client record). */

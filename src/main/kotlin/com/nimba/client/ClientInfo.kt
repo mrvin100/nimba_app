@@ -24,6 +24,10 @@ data class ClientInfo(
     val activiteDeBase: String?,
     val codeNif: String?,
     val rccm: String?,
+    /** Share capital as printed in the contracts (« GNF 10 000 000 »). */
+    val capitalSocial: String? = null,
+    /** The principal dirigeant's title (« Gérant statutaire »), printed after « représentée par son ». */
+    val fonctionDirigeant: String? = null,
     val principalDirigeant: String?,
     val dateEntreeRelation: LocalDate?,
     val dateDerniereVisite: LocalDate?,

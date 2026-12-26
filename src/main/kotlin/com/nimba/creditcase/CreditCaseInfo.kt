@@ -30,4 +30,6 @@ data class CreditCaseInfo(
     val conditionsDeBanque: ConditionsDeBanqueInfo = ConditionsDeBanqueInfo(),
     val objetFinancement: String? = null,
     val conventionGaranties: GuaranteeConvention? = null,
+    val supplierId: UUID? = null,
+    val numeroContratLeasing: String? = null,
 )

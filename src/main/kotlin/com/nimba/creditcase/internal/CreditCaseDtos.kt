@@ -54,6 +54,8 @@ data class CreditCaseResponse(
     val conditionsDeBanque: ConditionsDeBanqueInfo,
     val objetFinancement: String?,
     val conventionGaranties: GuaranteeConvention?,
+    val supplierId: UUID?,
+    val numeroContratLeasing: String?,
 )
 
 internal fun CreditCaseInfo.toResponse(): CreditCaseResponse =
@@ -73,6 +75,8 @@ internal fun CreditCaseInfo.toResponse(): CreditCaseResponse =
         conditionsDeBanque = conditionsDeBanque,
         objetFinancement = objetFinancement,
         conventionGaranties = conventionGaranties,
+        supplierId = supplierId,
+        numeroContratLeasing = numeroContratLeasing,
     )
 
 /** Write payload for a case's financing details — see [UpdateFinancingDetailsCommand]. */
@@ -80,10 +84,13 @@ data class FinancingDetailsRequest(
     @field:Size(max = 500, message = "500 caractères maximum")
     val objetFinancement: String? = null,
     val conventionGaranties: GuaranteeConvention? = null,
+    val supplierId: UUID? = null,
+    @field:Size(max = 50, message = "50 caractères maximum")
+    val numeroContratLeasing: String? = null,
 )
 
 internal fun FinancingDetailsRequest.toCommand(): UpdateFinancingDetailsCommand =
-    UpdateFinancingDetailsCommand(objetFinancement, conventionGaranties)
+    UpdateFinancingDetailsCommand(objetFinancement, conventionGaranties, supplierId, numeroContratLeasing)
 
 /**
  * Write payload for a case's conditions-de-banque details — separate from

@@ -106,7 +106,10 @@ class FinancingNoticeModuleApiService(
         val objet = command.objetFinancement.clean() ?: case.objetFinancement
         val convention = command.conventionGaranties ?: case.conventionGaranties
         if (objet == case.objetFinancement && convention == case.conventionGaranties) return case
-        return creditCases.updateFinancingDetails(case.id, UpdateFinancingDetailsCommand(objet, convention))
+        return creditCases.updateFinancingDetails(
+            case.id,
+            UpdateFinancingDetailsCommand(objet, convention, case.supplierId, case.numeroContratLeasing),
+        )
     }
 
     private fun FinancingNotice.toInfo(

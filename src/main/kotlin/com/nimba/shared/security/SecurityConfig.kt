@@ -179,6 +179,7 @@ class SecurityConfig(
                         "$base/credit-cases/*/pv/**",
                         "$base/credit-cases/*/fmp/**",
                         "$base/credit-cases/*/notification/**",
+                        "$base/credit-cases/*/bons/**",
                     ).hasRole("DCM_MEMBER")
                 // The Caution module (SMS, ACF...) backs DCM's tender-guarantee
                 // business — DCM-only. Finalizing a document into an official record,
@@ -207,6 +208,9 @@ class SecurityConfig(
                 // directions read and create clients (a DRI opens a leasing dossier
                 // against a client; a DCM issues a caution for one).
                 it.requestMatchers("$base/clients/**").hasAnyRole("DRI_MEMBER", "DCM_MEMBER")
+                // The supplier referential: the DRI picks the dossier's supplier for the
+                // fiche d'analyse, the DCM prints it on the bons de commande et à livrer.
+                it.requestMatchers("$base/suppliers/**").hasAnyRole("DRI_MEMBER", "DCM_MEMBER")
                 // Constituting the dossier (create/update, TA upload, FA edit/publish,
                 // trade generation) belongs to the DRI direction. The role hierarchy
                 // lets a DRI manager pass this check.
