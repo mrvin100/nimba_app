@@ -3,6 +3,7 @@ package com.nimba.analysissheet.internal
 import com.nimba.amortizationschedule.AmortizationScheduleModuleApi
 import com.nimba.analysissheet.AnalysisSheetModuleApi
 import com.nimba.analysissheet.CreateAnalysisSheetCommand
+import com.nimba.analysissheet.FaObservationsProvider
 import com.nimba.analysissheet.FaSectionKey
 import com.nimba.shared.CurrentUser
 import jakarta.validation.Valid
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.server.ResponseStatusException
+import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 
 @RestController
@@ -31,6 +33,9 @@ class AnalysisSheetController(
     private val amortizationSchedules: AmortizationScheduleModuleApi,
     private val docxExport: AnalysisSheetDocxExportService,
     private val images: AnalysisSheetImageService,
+    private val ratios: FaRatioService,
+    private val observations: FaObservationsProvider,
+    private val objectMapper: ObjectMapper,
     private val currentUser: CurrentUser,
 ) {
     @PostMapping
@@ -56,6 +61,28 @@ class AnalysisSheetController(
     fun sections(
         @PathVariable caseId: UUID,
     ): List<FaSectionResponse> = sheets.sections(caseId).map { it.toResponse() }
+
+    /** The ratio synthesis computed from the captured bilan and compte de résultat. */
+    @GetMapping("/ratios")
+    fun ratios(
+        @PathVariable caseId: UUID,
+    ): List<FaRatioResponse> = ratios.ratiosFor(caseId).map { it.toResponse() }
+
+    /** The DCM and comité observations, each with the analyst's answer saved in the observations section. */
+    @GetMapping("/observations")
+    fun observations(
+        @PathVariable caseId: UUID,
+    ): List<FaObservationResponse> {
+        val stored =
+            sheets
+                .sections(caseId)
+                .find { it.key == FaSectionKey.OBSERVATIONS_REPONSES }
+                ?.contentJson
+        val reponses = FaObservationAnswers.parse(objectMapper, stored)
+        return observations.observationsFor(caseId).map {
+            FaObservationResponse(it.id, it.source, it.observation, it.occurredAt, reponses[it.id])
+        }
+    }
 
     @PutMapping("/sections/{key}")
     fun updateSection(

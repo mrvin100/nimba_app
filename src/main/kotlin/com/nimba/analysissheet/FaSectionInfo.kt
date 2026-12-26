@@ -21,4 +21,6 @@ data class FaSectionInfo(
     val defaultContentJson: String? = null,
     /** Uploaded figures, IMAGE-type sections only — always empty for the others. */
     val images: List<FaSectionImageInfo> = emptyList(),
+    /** Filled only when the dossier needs it; left empty, the export leaves it out. */
+    val optional: Boolean = key in FaSectionRegistry.OPTIONAL,
 )

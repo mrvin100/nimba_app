@@ -11,6 +11,7 @@ import com.nimba.pv.PvDebat
 import com.nimba.pv.PvGuaranteeSnapshot
 import com.nimba.pv.PvModuleApi
 import com.nimba.pv.PvStatus
+import com.nimba.shared.RichText
 import com.nimba.shared.WordText
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment
 import org.apache.poi.xwpf.usermodel.UnderlinePatterns
@@ -201,10 +202,11 @@ class PvDocxExportService(
         pointsForts: String?,
         pointsFaibles: String?,
     ) {
+        // Copied from the FA's writing zones: formatted text (lists, bold…).
         sectionHeading(document, "POINTS FORTS")
-        narrative(document, pointsForts)
+        if (!RichText.write(pointsForts, { document.createParagraph() }, FONT, BODY_SIZE)) paragraph(document, "RAS")
         sectionHeading(document, "POINTS FAIBLES")
-        narrative(document, pointsFaibles)
+        if (!RichText.write(pointsFaibles, { document.createParagraph() }, FONT, BODY_SIZE)) paragraph(document, "RAS")
     }
 
     private fun renderGaranties(
@@ -297,13 +299,6 @@ class PvDocxExportService(
         val p = document.createParagraph()
         p.alignment = ParagraphAlignment.BOTH
         run(p, text)
-    }
-
-    private fun narrative(
-        document: XWPFDocument,
-        text: String?,
-    ) {
-        (text?.takeIf { it.isNotBlank() } ?: "RAS").lines().forEach { line -> paragraph(document, line) }
     }
 
     private fun spacer(document: XWPFDocument) {

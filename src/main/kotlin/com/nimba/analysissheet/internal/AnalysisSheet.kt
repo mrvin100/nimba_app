@@ -46,4 +46,8 @@ class AnalysisSheet(
 
     @Column(name = "published_at")
     var publishedAt: Instant? = null
+
+    /** The ratio norms in force when the sheet was published (JSON code → threshold); null while a draft. */
+    @Column(name = "ratio_norms_json", columnDefinition = "TEXT")
+    var ratioNormsJson: String? = null
 }

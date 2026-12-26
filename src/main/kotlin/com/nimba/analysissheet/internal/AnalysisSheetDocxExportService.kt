@@ -5,8 +5,10 @@ import com.nimba.amortizationschedule.ScheduleLineInfo
 import com.nimba.amortizationschedule.ScheduleSummary
 import com.nimba.analysissheet.AnalysisSheetModuleApi
 import com.nimba.analysissheet.FaObservation
+import com.nimba.analysissheet.FaObservationSource
 import com.nimba.analysissheet.FaObservationsProvider
 import com.nimba.analysissheet.FaPilier
+import com.nimba.analysissheet.FaRatioInfo
 import com.nimba.analysissheet.FaSectionDefaults
 import com.nimba.analysissheet.FaSectionInfo
 import com.nimba.analysissheet.FaSectionKey
@@ -22,6 +24,7 @@ import com.nimba.creditcase.getOrThrow
 import com.nimba.guarantee.GuaranteeInfo
 import com.nimba.guarantee.GuaranteeKind
 import com.nimba.guarantee.GuaranteeModuleApi
+import com.nimba.shared.RichText
 import com.nimba.shared.WordText
 import org.apache.poi.util.Units
 import org.apache.poi.xwpf.usermodel.Document
@@ -73,6 +76,7 @@ class AnalysisSheetDocxExportService(
     private val amortizationSchedules: AmortizationScheduleModuleApi,
     private val observationsProvider: FaObservationsProvider,
     private val images: AnalysisSheetImageService,
+    private val ratios: FaRatioService,
     private val objectMapper: ObjectMapper,
 ) {
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/uuuu")
@@ -90,20 +94,19 @@ class AnalysisSheetDocxExportService(
                 taSummary = amortizationSchedules.scheduleSummary(creditCaseId),
                 taLines = amortizationSchedules.scheduleLines(creditCaseId),
                 guarantees = guarantees.listByCase(creditCaseId),
+                ratios = ratios.ratiosFor(creditCaseId),
+                observations = observationsProvider.observationsFor(creditCaseId),
             )
 
         val document = XWPFDocument()
         setUpPage(document)
-        // The template leaves blank lines above the cover so the first page can
-        // be printed on the bank's letterhead paper.
-        repeat(4) { spacer(document) }
+        renderTitle(document, ctx)
         renderCover(document, ctx)
-        renderAvis(document, ctx.identity)
-        listOf(FaPilier.PILIER_1, FaPilier.PILIER_2, FaPilier.PILIER_3, FaPilier.PILIER_4).forEach { pilier ->
+        listOf(FaPilier.PILIER_1, FaPilier.PILIER_2, FaPilier.PILIER_3).forEach { pilier ->
             renderPilier(document, pilier, ctx)
         }
         renderConclusion(document, ctx)
-        renderObservations(document, observationsProvider.observationsFor(creditCaseId))
+        renderObservations(document, ctx)
         renderAnnexes(document, ctx)
 
         val bytes =
@@ -133,6 +136,8 @@ class AnalysisSheetDocxExportService(
         val taSummary: ScheduleSummary?,
         val taLines: List<ScheduleLineInfo>,
         val guarantees: List<GuaranteeInfo>,
+        val ratios: List<FaRatioInfo>,
+        val observations: List<FaObservation>,
     ) {
         val identity: ClientIdentityInfo get() = case.clientIdentity
         val conditions: ConditionsDeBanqueInfo get() = case.conditionsDeBanque
@@ -140,104 +145,117 @@ class AnalysisSheetDocxExportService(
         fun content(key: FaSectionKey): String? = sections[key]?.let { it.contentJson ?: it.defaultContentJson }
 
         fun has(key: FaSectionKey): Boolean = key in sections
+
+        /** An optional section the analyst left empty is left out of the document. */
+        fun printable(section: FaSectionInfo): Boolean {
+            if (!section.optional) return true
+            if (!section.contentJson.isNullOrBlank()) return true
+            return sheetId?.let { images.sectionImageObjects(it, section.key).isNotEmpty() } ?: false
+        }
     }
 
     // ---- Cover ------------------------------------------------------------------------
 
+    private fun renderTitle(
+        document: XWPFDocument,
+        ctx: RenderContext,
+    ) {
+        // Blank lines above the title so the first page can be printed on the
+        // bank's letterhead paper.
+        repeat(3) { spacer(document) }
+        val title = document.createParagraph()
+        title.alignment = ParagraphAlignment.CENTER
+        run(title, "FICHE D'ANALYSE LEASING", bold = true, underline = true, size = HEADING_SIZE)
+        val client = document.createParagraph()
+        client.alignment = ParagraphAlignment.CENTER
+        client.spacingAfter = 200
+        run(client, ctx.case.clientName.uppercase(Locale.FRENCH), bold = true)
+    }
+
+    /**
+     * The models' cover: a four-column table (demande | internes), then the
+     * full-width proposition, conditions de banque and conditions de garantie.
+     */
     private fun renderCover(
         document: XWPFDocument,
         ctx: RenderContext,
     ) {
         val demande = keyValues(ctx.content(FaSectionKey.COVER_INFOS_DEMANDE))
-        val internes = keyValues(ctx.content(FaSectionKey.COVER_INFOS_INTERNES))
-
-        val table = document.createTable(2, 2)
+        val left =
+            listOf(
+                "Raison sociale" to ctx.case.clientName,
+                "Date et référence de la demande" to demande["reference"],
+                "Équipement" to demande["equipement"],
+                "Montant" to (demande["montant"] ?: ctx.taSummary?.let { grouped(it.loanAmount) }),
+                "Concessionnaire" to demande["concessionnaire"],
+                "1er loyer TTC" to (demande["premierLoyerTtc"] ?: ctx.taSummary?.premierLoyerTtc?.let { grouped(it) }),
+                "Risque global" to demande["risqueGlobal"],
+                "Comité de crédit compétent" to demande["comiteCompetent"],
+            )
+        val right =
+            listOf(
+                "N° de compte" to ctx.case.accountNumber,
+                "Agence" to ctx.identity.agence,
+                "Gestionnaire" to ctx.identity.gestionnaire,
+                "Analyste" to ctx.identity.analyste,
+                "Date d'entrée en relation" to fmt(ctx.identity.dateEntreeRelation),
+                "Date de la dernière visite de fidélisation" to fmt(ctx.identity.dateDerniereVisite),
+                "Cotation du client" to (ctx.identity.cotationActuelle ?: ctx.identity.cotationPrecedente),
+            )
+        val rows = maxOf(left.size, right.size)
+        val table = document.createTable(rows + 1, 4)
         table.setWidth("100%")
-
-        val left = table.getRow(0).getCell(0)
-        cellTitle(left, "INFORMATIONS SUR LA DEMANDE")
-        cellLine(left, "Raison sociale", ctx.case.clientName)
-        cellLine(left, "Référence de la demande", demande["reference"])
-        cellLine(left, "Date de réception demande", demande["dateReception"])
-        cellLine(
-            left,
-            "Montant financement sollicité",
-            demande["montantSollicite"] ?: ctx.taSummary?.let { "${grouped(it.loanAmount)} ${ctx.case.currency}" },
-        )
-        cellLine(left, "Équipement", demande["equipement"])
-        cellLine(left, "Concessionnaire", demande["concessionnaire"])
-        cellLine(
-            left,
-            "1er loyer TTC",
-            demande["premierLoyerTtc"] ?: ctx.taSummary?.premierLoyerTtc?.let { "${grouped(it)} ${ctx.case.currency}" },
-        )
-        cellLine(left, "Risque global", demande["risqueGlobal"])
-        cellLine(left, "Comité de crédit compétent", demande["comiteCompetent"])
-        cellLine(left, "Nature de la demande", demande["natureDemande"] ?: "Leasing")
-
-        val right = table.getRow(0).getCell(1)
-        cellTitle(right, "INFORMATIONS INTERNES")
-        cellLine(right, "Agence", ctx.identity.agence)
-        cellLine(right, "Gestionnaire", ctx.identity.gestionnaire)
-        cellLine(right, "Analyste", ctx.identity.analyste)
-        cellLine(right, "Date de la dernière visite de fidélisation ou de prospection", fmt(ctx.identity.dateDerniereVisite))
-        cellLine(right, "Date d'entrée en relation", fmt(ctx.identity.dateEntreeRelation))
-        cellLine(right, "Derniers états financiers reçus", internes["derniersEtatsFinanciers"])
-        cellLine(right, "Cotation précédente du client", ctx.identity.cotationPrecedente)
-        cellLine(right, "Cotation actuelle du client", ctx.identity.cotationActuelle)
-        cellLine(right, "N° de compte", ctx.case.accountNumber)
-        cellLine(right, "Frais d'étude dossier", internes["fraisEtudeDossier"])
-
-        mergeRow(table, 1)
-        val proposition = table.getRow(1).getCell(0)
-        cellTitle(proposition, "PROPOSITIONS DE DECISION DE L'ANALYSTE")
-        (ctx.content(FaSectionKey.COVER_PROPOSITION) ?: "RAS").lines().forEach { line ->
-            cellText(proposition, line)
+        setCell(table.getRow(0).getCell(0), "INFORMATIONS SUR LA DEMANDE", bold = true)
+        setCell(table.getRow(0).getCell(2), "INFORMATIONS INTERNES", bold = true)
+        repeat(rows) { index ->
+            val row = table.getRow(index + 1)
+            left.getOrNull(index)?.let { (label, value) ->
+                setCell(row.getCell(0), label, bold = true)
+                setCell(row.getCell(1), value.orRas())
+            }
+            right.getOrNull(index)?.let { (label, value) ->
+                setCell(row.getCell(2), label, bold = true)
+                setCell(row.getCell(3), value.orRas())
+            }
         }
-        cellText(proposition, "")
-        cellTitle(proposition, "CONDITIONS DE BANQUE :")
-        conditionsLines(ctx).forEach { cellText(proposition, it) }
-        cellText(proposition, "")
-        cellTitle(proposition, "GARANTIES")
+
+        val blocks = document.createTable(3, 1)
+        blocks.setWidth("100%")
+        val proposition = blocks.getRow(0).getCell(0)
+        cellTitle(proposition, "PROPOSITION DE DECISION")
+        ctx
+            .content(FaSectionKey.COVER_PROPOSITION)
+            .orRas()
+            .lines()
+            .forEach { cellText(proposition, it) }
+
+        val conditions = blocks.getRow(1).getCell(0)
+        cellTitle(conditions, "CONDITIONS DE BANQUE")
+        conditionsLines(ctx).forEach { cellText(conditions, it) }
+
+        val garanties = blocks.getRow(2).getCell(0)
+        cellTitle(garanties, "CONDITIONS DE GARANTIE")
         guaranteeLines(ctx.guarantees).forEach { (text, bold) ->
-            if (bold) cellTitle(proposition, text) else cellText(proposition, text)
+            if (bold) cellTitle(garanties, text) else cellText(garanties, text)
         }
-    }
-
-    private fun renderAvis(
-        document: XWPFDocument,
-        identity: ClientIdentityInfo,
-    ) {
         spacer(document)
-        val agence = identity.agence?.uppercase(Locale.FRENCH)?.let { "AVIS DE L'AGENCE $it" } ?: "AVIS DE L'AGENCE"
-        val table = document.createTable(2, 1)
-        table.setWidth("100%")
-        listOf(
-            agence to "Nom et signature du CAK :",
-            "AVIS DE LA DIRECTION RECHERCHE ET INVESTISSEMENT" to "Nom et signature du DRI :",
-        ).forEachIndexed { index, (title, signature) ->
-            val cell = table.getRow(index).getCell(0)
-            cellTitle(cell, title)
-            cellText(cell, "Date :")
-            cellText(cell, signature)
-            cellText(cell, "")
-        }
     }
 
     private fun conditionsLines(ctx: RenderContext): List<String> {
         val conditions = ctx.conditions
         val ta = ctx.taSummary
+        val currency = ctx.case.currency
         val lines =
             mutableListOf(
-                "1er loyer : ${ta?.premierLoyerTtc?.let { "${grouped(it)} ${ctx.case.currency}" } ?: "RAS"}",
-                "Loyer mensuel à payer : ${ta?.loyerMensuelHt?.let { "${grouped(it)} ${ctx.case.currency}" } ?: "RAS"}",
+                "1er loyer : ${ta?.premierLoyerTtc?.let { "${grouped(it)} $currency" } ?: "RAS"}",
+                "Loyer mensuel à payer : ${ta?.loyerMensuelHt?.let { "${grouped(it)} $currency" } ?: "RAS"}",
                 "Frais de mise en place : ${pct(conditions.fraisMiseEnPlacePct)} HT",
                 "Com d'engagement : ${pct(conditions.comEngagementPct)} HT",
                 "Frais d'études de dossiers : ${pct(conditions.fraisEtudesPct)} HT",
                 "Durée du leasing : ${ta?.durationMonths?.let { "$it mois" } ?: "RAS"}",
                 "Valeur résiduelle : ${pct(conditions.valeurResiduellePct)} HT",
             )
-        fraisDiversItems(conditions.fraisDivers).forEach { lines += "${it.label} : ${grouped(it.montant)}" }
+        fraisDiversItems(conditions.fraisDivers).forEach { lines += "${it.label} : ${grouped(it.montant)} $currency" }
         return lines
     }
 
@@ -245,10 +263,9 @@ class AnalysisSheetDocxExportService(
         val detenues = caseGuarantees.filter { it.kind == GuaranteeKind.DETENUE }
         val aRecueillir = caseGuarantees.filter { it.kind == GuaranteeKind.A_RECUEILLIR }
         val lines = mutableListOf<Pair<String, Boolean>>()
-        lines += "GARANTIES DETENUES :" to true
+        lines += "DETENUES" to true
         if (detenues.isEmpty()) lines += "RAS" to false else detenues.forEach { lines += "${it.description.orRas()} ;" to false }
-        lines += "" to false
-        lines += "GARANTIES A RECUEILLIR" to true
+        lines += "RETENUES" to true
         if (aRecueillir.isEmpty()) lines += "RAS" to false else aRecueillir.forEach { lines += "${it.description.orRas()} ;" to false }
         return lines
     }
@@ -260,10 +277,10 @@ class AnalysisSheetDocxExportService(
         pilier: FaPilier,
         ctx: RenderContext,
     ) {
-        val sections = ctx.sections.values.filter { it.pilier == pilier }
+        val sections = ctx.sections.values.filter { it.pilier == pilier && ctx.printable(it) }
         if (sections.isEmpty()) return
         spacer(document)
-        pilierHeading(document, pilierTitle(pilier), centered = false)
+        pilierHeading(document, pilierTitle(pilier), centered = pilier == FaPilier.ANNEXES)
         val variant = CaseTypePolicies.find(ctx.case.productType, ctx.case.contractType)?.faVariant
         sections.forEach { section ->
             groupHeadingsBefore(section.key, variant).forEach { sectionHeading(document, it.uppercase(Locale.FRENCH)) }
@@ -274,8 +291,8 @@ class AnalysisSheetDocxExportService(
     /**
      * The models' grouping titles that carry no content of their own, printed
      * just before the first section they group: « 1.1 PRESENTATION DE
-     * L’ENTREPRISE » above 1.1.1, « 1.14 TENUE DES ENGAGEMENTS » and « 1.14.1
-     * LES ENGAGEMENTS BANCAIRES » above 1.14.1.1, and so on.
+     * L'ENTREPRISE » above 1.1.1, « 1.13 TENUE DES ENGAGEMENTS » and « 1.13.1
+     * LES ENGAGEMENTS BANCAIRES » above 1.13.1.1, and so on.
      */
     private fun groupHeadingsBefore(
         key: FaSectionKey,
@@ -283,16 +300,19 @@ class AnalysisSheetDocxExportService(
     ): List<String> =
         when (key) {
             FaSectionKey.PILIER1_INFOS_GENERALES -> listOf("1.1 Présentation de l'entreprise")
-            FaSectionKey.PILIER1_ENGAGEMENTS_NOS_LIVRES -> listOf("1.14 Tenue des engagements", "1.14.1 Les engagements bancaires")
-            FaSectionKey.PILIER1_BILAN -> listOf("1.15 Situation financière")
-            FaSectionKey.PILIER2_MARCHE_SECTEUR -> listOf("2.1 Analyse du marché")
-            FaSectionKey.PILIER3_BESOINS ->
-                if (variant == FaVariant.LEASING_SANS_CONTRAT) {
-                    listOf("3.1 Justificatifs et analyse des besoins exprimés")
-                } else {
-                    listOf("3.1 Le cash")
-                }
-            FaSectionKey.PILIER3_HYPOTHESE_H1 -> listOf("3.2 Compte d'exploitation prévisionnel du contrat (Convention)")
+            FaSectionKey.PILIER1_SIGNATAIRES -> listOf("1.2 Régularité juridique et informatique dans notre base")
+            FaSectionKey.PILIER1_ENGAGEMENTS_NOS_LIVRES -> listOf("1.13 Tenue des engagements", "1.13.1 Les engagements bancaires")
+            FaSectionKey.PILIER1_BILAN -> listOf("1.14 Situation financière")
+            FaSectionKey.PILIER2_EQUIPEMENT -> listOf("2.7 Justificatifs des besoins exprimés")
+            FaSectionKey.PILIER2_H1_PRODUCTION ->
+                listOf(
+                    if (variant == FaVariant.LEASING_SANS_CONTRAT) {
+                        "2.8 Compte d'exploitation prévisionnel"
+                    } else {
+                        "2.8 Compte d'exploitation prévisionnel du contrat"
+                    },
+                )
+            FaSectionKey.PILIER3_RISQUES -> listOf("3.1 Synthèse des risques et présentation des sûretés")
             else -> emptyList()
         }
 
@@ -300,10 +320,10 @@ class AnalysisSheetDocxExportService(
         when (pilier) {
             FaPilier.COVER -> ""
             FaPilier.PILIER_1 -> "PILIER 1 : CONNAISSANCE DE L'ENTREPRISE"
-            FaPilier.PILIER_2 -> "PILIER 2 : ANALYSE DU MARCHE"
-            FaPilier.PILIER_3 -> "PILIER 3 : ANALYSE FINANCIERE"
-            FaPilier.PILIER_4 -> "4. SYNTHESE DES RISQUES ET PRESENTATION DES SURETES"
+            FaPilier.PILIER_2 -> "PILIER 2 : ANALYSE DU PROJET/CONTRAT/MARCHE A FINANCER"
+            FaPilier.PILIER_3 -> "PILIER 3 : ANALYSE DES RISQUES"
             FaPilier.CONCLUSION -> "V – CONCLUSION"
+            FaPilier.OBSERVATIONS -> "OBSERVATIONS"
             FaPilier.ANNEXES -> "ANNEXES"
         }
 
@@ -323,33 +343,52 @@ class AnalysisSheetDocxExportService(
             FaSectionType.IMAGE -> renderImageSection(document, section.key, content, ctx)
             FaSectionType.BOUND -> renderBound(document, section.key, ctx)
             FaSectionType.COMPUTED -> renderComputed(document, section.key, ctx)
+            FaSectionType.RATIOS -> renderRatios(document, content, ctx.ratios)
+            // Printed after the conclusion, by renderObservations.
+            FaSectionType.OBSERVATIONS -> Unit
         }
     }
 
     // ---- Section type renderers -------------------------------------------------------
 
+    /** A writing zone: formatted text (paragraphs, lists, bold, italic, underline), or « RAS » when empty. */
     private fun narrative(
         document: XWPFDocument,
         text: String?,
     ) {
-        (text?.takeIf { it.isNotBlank() } ?: "RAS").lines().forEach { line ->
-            paragraph(document, line)
-        }
+        if (!RichText.write(text, { document.createParagraph() }, FONT, BODY_SIZE)) paragraph(document, "RAS")
     }
+
+    /** The same, inside a table cell. */
+    private fun cellRich(
+        cell: XWPFTableCell,
+        text: String?,
+    ) {
+        if (!RichText.write(text, { nextCellParagraph(cell) }, FONT, BODY_SIZE)) cellText(cell, "RAS")
+    }
+
+    private fun nextCellParagraph(cell: XWPFTableCell): XWPFParagraph =
+        if (cell.paragraphs
+                .first()
+                .runs
+                .isEmpty()
+        ) {
+            cell.paragraphs.first()
+        } else {
+            cell.addParagraph()
+        }
 
     /** The typed columns of every TABLE section: content field → printed header. */
     private fun tableColumns(key: FaSectionKey): List<Pair<String, String>> =
         when (key) {
             FaSectionKey.PILIER1_SIGNATAIRES ->
                 listOf("nom" to "NOMS ET PRENOMS", "piece" to "REFERENCE DE LA PIECE D'IDENTITE", "validite" to "VALIDITE")
-            FaSectionKey.PILIER1_MOUVEMENTS -> listOf("annee" to "ANNEE", "montant" to "TOTAL MOUVEMENT CONFIE")
             FaSectionKey.PILIER1_RENTABILITE_COMPTE -> listOf("nature" to "NATURE", "montant" to "MONTANT")
             FaSectionKey.PILIER1_ACTIONNARIAT ->
                 listOf(
                     "nom" to "Nom ou raison sociale",
                     "capital" to "Capital détenu",
-                    "actions" to "Nombre d'actions",
-                    "pourcentage" to "Pourcentage",
+                    "pourcentage" to "%",
                     "nationalite" to "Nationalité",
                     "observations" to "Observations",
                 )
@@ -364,12 +403,13 @@ class AnalysisSheetDocxExportService(
                 )
             FaSectionKey.PILIER1_PERSONNES_CLES ->
                 listOf("nom" to "NOMS ET PRENOMS", "fonction" to "FONCTIONS OCCUPEES", "experience" to "EXPERIENCE")
-            FaSectionKey.PILIER1_RELATIONS_BANCAIRES ->
-                listOf("banque" to "BANQUES", "mouvementExercice" to "Mouvement exercice N-1", "mouvementsEnCours" to "Mouvements en cours")
-            FaSectionKey.PILIER1_LOGISTIQUE ->
-                listOf("designation" to "DESIGNATION", "quantite" to "QUANTITE", "observation" to "OBSERVATION")
             FaSectionKey.PILIER1_CLIENTS ->
-                listOf("designation" to "DESIGNATION", "localisation" to "LOCALISATION", "chiffreAffaires" to "CA SUR EXOS N-1")
+                listOf(
+                    "designation" to "DESIGNATION",
+                    "objet" to "OBJET",
+                    "localisation" to "LOCALISATION",
+                    "chiffreAffaires" to "CA SUR EXOS N-1",
+                )
             FaSectionKey.PILIER1_FOURNISSEURS -> listOf("designation" to "DESIGNATION", "contacts" to "CONTACTS")
             FaSectionKey.PILIER1_CONTRATS_REALISES ->
                 listOf(
@@ -386,18 +426,21 @@ class AnalysisSheetDocxExportService(
                     "encours" to "Encours",
                     "echeance" to "Échéance",
                 )
+            FaSectionKey.PILIER1_ENGAGEMENTS_EXTRA_BANCAIRES ->
+                listOf("date" to "DATE", "objet" to "OBJET", "montant" to "MONTANT", "encours" to "ENCOURS")
             FaSectionKey.PILIER1_SYNTHESE_PAYEUR -> listOf("indicateur" to "INDICATEURS", "commentaire" to "COMMENTAIRE")
-            FaSectionKey.PILIER2_ENCAISSEMENTS ->
+            FaSectionKey.PILIER2_EQUIPEMENT ->
                 listOf(
-                    "periode" to "PERIODE",
-                    "numeroCheque" to "N° CHEQUE",
-                    "banque" to "BANQUE",
-                    "montant" to "MONTANT",
-                    "observation" to "OBSERVATION",
+                    "designation" to "DESIGNATION",
+                    "quantite" to "QTE",
+                    "prixUnitaire" to "PRIX UNITAIRE",
+                    "prixTotal" to "PRIX TOTAL",
+                    "fournisseur" to "FOURNISSEUR",
                 )
-            FaSectionKey.PILIER3_CEP -> listOf("element" to "ELEMENTS", "unMois" to "1 Mois", "douzeMois" to "12 Mois")
-            FaSectionKey.PILIER4_RISQUES ->
-                listOf("nature" to "Nature du risque", "facteurs" to "Facteurs de risque", "mesures" to "Mesures de mitigation")
+            FaSectionKey.PILIER2_H1_CEP, FaSectionKey.PILIER2_H2_CEP ->
+                listOf("rubrique" to "RUBRIQUE", "mensuel" to "MENSUEL", "annuel" to "ANNUEL")
+            FaSectionKey.PILIER3_RISQUES ->
+                listOf("zone" to "Zone de risque", "identification" to "Identification", "mitigation" to "Moyen de mitigation apporté")
             else -> emptyList()
         }
 
@@ -408,17 +451,54 @@ class AnalysisSheetDocxExportService(
     ) {
         val parsed = tableContent(content)
         parsed.narrative?.takeIf { it.isNotBlank() }?.let { narrative(document, it) }
-        val columns = tableColumns(key)
-        if (parsed.rows.isEmpty() || columns.isEmpty()) {
-            if (parsed.narrative.isNullOrBlank()) paragraph(document, "RAS")
-        } else {
-            dataTable(
-                document,
-                columns.map { it.second },
-                parsed.rows.map { row -> columns.map { (field, _) -> row[field].str() } },
-            )
+        when (key) {
+            // The models print these two transposed: one column per year (1.3)
+            // or per bank (1.8), the figures as rows.
+            FaSectionKey.PILIER1_MOUVEMENTS ->
+                transposedTable(document, parsed, "annee", "", listOf("montant" to "TOTAL MOUVEMENT CONFIE"))
+            FaSectionKey.PILIER1_RELATIONS_BANCAIRES ->
+                transposedTable(
+                    document,
+                    parsed,
+                    "banque",
+                    "BANQUES",
+                    listOf("mouvementExercice" to "Mouvement exercice N-1", "mouvementsEnCours" to "Mouvements exercice en cours"),
+                )
+            else -> {
+                val columns = tableColumns(key)
+                if (parsed.rows.isEmpty() || columns.isEmpty()) {
+                    if (parsed.narrative.isNullOrBlank()) paragraph(document, "RAS")
+                } else {
+                    val numbered = key == FaSectionKey.PILIER1_FOURNISSEURS
+                    dataTable(
+                        document,
+                        (if (numbered) listOf("N°") else emptyList()) + columns.map { it.second },
+                        parsed.rows.mapIndexed { index, row ->
+                            (if (numbered) listOf("${index + 1}") else emptyList()) + columns.map { (field, _) -> row[field].str() }
+                        },
+                    )
+                }
+            }
         }
         commentaire(document, parsed.commentaire)
+    }
+
+    private fun transposedTable(
+        document: XWPFDocument,
+        parsed: TableContent,
+        headerField: String,
+        corner: String,
+        figures: List<Pair<String, String>>,
+    ) {
+        if (parsed.rows.isEmpty()) {
+            if (parsed.narrative.isNullOrBlank()) paragraph(document, "RAS")
+            return
+        }
+        dataTable(
+            document,
+            listOf(corner) + parsed.rows.map { it[headerField].str() },
+            figures.map { (field, label) -> listOf(label) + parsed.rows.map { it[field].str().ifBlank { "RAS" } } },
+        )
     }
 
     /** The fixed labeled fields of every KEY_VALUE section: content field → printed label. */
@@ -431,11 +511,20 @@ class AnalysisSheetDocxExportService(
                     "dateSignature" to "DATE DE SIGNATURE",
                     "maitreOuvrage" to "MAITRE D'OUVRAGE",
                     "delaisExecution" to "DELAIS D'EXECUTION",
+                    "prixUnitaire" to "PRIX UNITAIRE",
                     "modalitePaiement" to "MODALITE DE PAIEMENT",
                     "delaiPaiement" to "DELAI DE PAIEMENT",
                     "domiciliation" to "DOMICILIATION",
                     "conditionsSuspensives" to "CONDITIONS SUSPENSIVES DU CONTRAT",
                     "conditionPaiement" to "CONDITION DE PAIEMENT",
+                )
+            FaSectionKey.PILIER2_ADOSSEMENT ->
+                listOf(
+                    "typeEquipement" to "TYPE D'EQUIPEMENT DEMANDE PAR LE CLIENT",
+                    "nombreExistant" to "NOMBRE EXISTANT A L'ACTIF DE LA SOCIETE",
+                    "nombreSollicite" to "NOMBRE SOLLICITE",
+                    "nombrePropose" to "NOMBRE PROPOSE",
+                    "commentaireAnalyste" to "COMMENTAIRE DE L'ANALYSTE",
                 )
             else -> emptyList()
         }
@@ -526,8 +615,7 @@ class AnalysisSheetDocxExportService(
     ) {
         when (key) {
             FaSectionKey.PILIER1_INFOS_GENERALES -> renderIdentityList(document, ctx)
-            FaSectionKey.PILIER1_REGULARITE -> renderRegularite(document, ctx)
-            FaSectionKey.PILIER4_SURETES -> renderSuretes(document, ctx.guarantees)
+            FaSectionKey.PILIER3_SURETES -> renderSuretes(document, ctx.guarantees)
             else -> paragraph(document, "RAS")
         }
     }
@@ -544,38 +632,17 @@ class AnalysisSheetDocxExportService(
                 "DATE DE CREATION" to fmt(identity.dateCreation),
                 "ADRESSE PHYSIQUE" to identity.adressePhysique,
                 "ACTIVITE DE BASE" to identity.activiteDeBase,
-                "CODE NIF" to identity.codeNif,
                 "PRINCIPAL DIRIGEANT" to identity.principalDirigeant,
+                "CODE NIF" to identity.codeNif,
                 "N° COMPTE" to ctx.case.accountNumber,
                 "DATE ENTREE EN RELATION" to fmt(identity.dateEntreeRelation),
-                "DATE DERNIERE VISITE" to fmt(identity.dateDerniereVisite),
                 "AGENCE" to identity.agence,
-                "GESTIONNAIRE" to identity.gestionnaire,
-                "ANALYSTE" to identity.analyste,
             )
         val table = document.createTable(pairs.size, 2)
         table.setWidth("100%")
-        borderless(table)
         pairs.forEachIndexed { index, (label, value) ->
             setCell(table.getRow(index).getCell(0), label, bold = true)
-            setCell(table.getRow(index).getCell(1), ": ${value.orRas()}")
-        }
-        spacer(document)
-    }
-
-    private fun renderRegularite(
-        document: XWPFDocument,
-        ctx: RenderContext,
-    ) {
-        val table = document.createTable(3, 2)
-        table.setWidth("100%")
-        listOf(
-            "INTITULE DU COMPTE" to ctx.case.clientName,
-            "NUMERO DE COMPTE" to ctx.case.accountNumber.orRas(),
-            "DATE D'OUVERTURE DU COMPTE" to fmt(ctx.identity.dateEntreeRelation).orRas(),
-        ).forEachIndexed { index, (label, value) ->
-            setCell(table.getRow(index).getCell(0), label, bold = true)
-            setCell(table.getRow(index).getCell(1), value)
+            setCell(table.getRow(index).getCell(1), value.orRas())
         }
         spacer(document)
     }
@@ -584,14 +651,46 @@ class AnalysisSheetDocxExportService(
         document: XWPFDocument,
         caseGuarantees: List<GuaranteeInfo>,
     ) {
-        paragraph(document, "Pour couvrir les engagements du client nous proposons la constitution des garanties ci-dessous :")
         guaranteeLines(caseGuarantees).forEach { (text, bold) ->
-            if (text.isNotBlank()) {
-                val p = document.createParagraph()
-                p.alignment = ParagraphAlignment.BOTH
-                run(p, text, bold = bold)
+            val p = document.createParagraph()
+            p.alignment = ParagraphAlignment.BOTH
+            if (bold) {
+                run(p, if (text == "RETENUES") "PROPOSEES" else text, bold = true)
+                if (text == "RETENUES") {
+                    paragraph(document, "Pour couvrir les engagements du client nous proposons la constitution des garanties ci-dessous :")
+                }
+            } else {
+                run(p, text)
             }
         }
+    }
+
+    // ---- RATIOS -----------------------------------------------------------------------
+
+    /** The ratio synthesis: computed figures and norms, with the analyst's observation per ratio. */
+    private fun renderRatios(
+        document: XWPFDocument,
+        content: String?,
+        ratios: List<FaRatioInfo>,
+    ) {
+        val observations =
+            content
+                ?.let { runCatching { objectMapper.readValue<RatiosContent>(it) }.getOrNull() }
+                ?.observations
+                .orEmpty()
+        dataTable(
+            document,
+            listOf("DESIGNATION", "METHODE DE CALCUL", "NORMES", "VALEUR OBTENUE %", "OBSERVATIONS"),
+            ratios.map { ratio ->
+                listOf(
+                    ratio.designation,
+                    ratio.methode,
+                    ratio.norme,
+                    ratio.valeurPct?.let { "${it.toPlainString()} %" } ?: "/",
+                    observations[ratio.ratio.name].orEmpty(),
+                )
+            },
+        )
     }
 
     // ---- COMPUTED sections ------------------------------------------------------------
@@ -602,8 +701,8 @@ class AnalysisSheetDocxExportService(
         ctx: RenderContext,
     ) {
         when (key) {
-            FaSectionKey.PILIER3_RENTABILITE_BANQUE -> renderRentabilite(document, ctx)
-            FaSectionKey.PILIER3_SIMULATION_FINANCEMENT -> renderSimulation(document, ctx)
+            FaSectionKey.PILIER2_RENTABILITE_BANQUE -> renderRentabilite(document, ctx)
+            FaSectionKey.PILIER2_SIMULATION_FINANCEMENT -> renderSimulation(document, ctx)
             else -> paragraph(document, "RAS")
         }
     }
@@ -690,33 +789,23 @@ class AnalysisSheetDocxExportService(
         table.setWidth("100%")
         setCell(table.getRow(0).getCell(0), "POINTS FORTS", bold = true)
         setCell(table.getRow(0).getCell(1), "POINTS FAIBLES", bold = true)
-        cellMultiline(table.getRow(1).getCell(0), ctx.content(FaSectionKey.CONCLUSION_POINTS_FORTS).orRas())
-        cellMultiline(table.getRow(1).getCell(1), ctx.content(FaSectionKey.CONCLUSION_POINTS_FAIBLES).orRas())
+        cellRich(table.getRow(1).getCell(0), ctx.content(FaSectionKey.CONCLUSION_POINTS_FORTS))
+        cellRich(table.getRow(1).getCell(1), ctx.content(FaSectionKey.CONCLUSION_POINTS_FAIBLES))
 
-        mergeRow(table, 2)
-        val opportunites = table.getRow(2).getCell(0)
-        cellTitle(opportunites, "OPPORTUNITES A SAISIR")
-        ctx
-            .content(FaSectionKey.CONCLUSION_OPPORTUNITES)
-            .orRas()
-            .lines()
-            .forEach { cellText(opportunites, it) }
-
-        mergeRow(table, 3)
-        val articulation = table.getRow(3).getCell(0)
-        cellTitle(articulation, "ARTICULATION DU FINANCEMENT A ACCORDER")
-        articulationLines(ctx).forEach { cellText(articulation, it) }
-
-        mergeRow(table, 4)
-        val garanties = table.getRow(4).getCell(0)
-        guaranteeLines(ctx.guarantees).forEach { (text, bold) ->
-            if (bold) cellTitle(garanties, text) else cellText(garanties, text)
+        // The articulation is computed text; the other blocks are writing zones.
+        val articulation = articulationLines(ctx).joinToString("\n")
+        listOf(
+            "OPPORTUNITES A SAISIR" to ctx.content(FaSectionKey.CONCLUSION_OPPORTUNITES),
+            "ARTICULATION DU FINANCEMENT" to articulation,
+            "PRESENTATION DU FOURNISSEUR" to ctx.content(FaSectionKey.CONCLUSION_FOURNISSEUR),
+            "CONDITIONS D'ACQUISITION DE L'EQUIPEMENT" to ctx.content(FaSectionKey.CONCLUSION_CONDITIONS_ACQUISITION),
+        ).forEachIndexed { index, (title, content) ->
+            val rowIndex = index + 2
+            mergeRow(table, rowIndex)
+            val cell = table.getRow(rowIndex).getCell(0)
+            cellTitle(cell, title)
+            cellRich(cell, content)
         }
-
-        mergeRow(table, 5)
-        val conditions = table.getRow(5).getCell(0)
-        cellTitle(conditions, "CONDITIONS DE BANQUE")
-        conditionsLines(ctx).forEach { cellText(conditions, it) }
     }
 
     private fun articulationLines(ctx: RenderContext): List<String> {
@@ -739,20 +828,40 @@ class AnalysisSheetDocxExportService(
         return lines
     }
 
-    /** The A_COMPLETER loop's table — generated from the workflow, never typed by hand. */
+    /**
+     * The DCM's and the comité's observations, each with the analyst's answer
+     * (typed in the observations section). With no answer yet, the line reads
+     * « Ok » once the dossier was resubmitted after it, « En cours » before.
+     */
     private fun renderObservations(
         document: XWPFDocument,
-        observations: List<FaObservation>,
+        ctx: RenderContext,
     ) {
-        if (observations.isEmpty()) return
+        if (ctx.observations.isEmpty()) return
+        val answers = FaObservationAnswers.parse(objectMapper, ctx.content(FaSectionKey.OBSERVATIONS_REPONSES))
         spacer(document)
-        sectionHeading(document, "LES OBSERVATIONS SUR LE DOSSIER LORS DU DERNIER COMITE DE CREDIT")
-        dataTable(
-            document,
-            listOf("OBSERVATIONS", "ELEMENTS DE REPONSE"),
-            observations.map { listOf(it.observation, if (it.resolved) "Ok" else "Encours") },
-        )
+        listOf(
+            FaObservationSource.DCM to "OBSERVATIONS DE LA DCM",
+            FaObservationSource.COMITE to "OBSERVATIONS DU COMITE DE CREDIT",
+        ).forEach { (source, title) ->
+            val observations = ctx.observations.filter { it.source == source }
+            if (observations.isEmpty()) return@forEach
+            sectionHeading(document, title)
+            dataTable(
+                document,
+                listOf("OBSERVATIONS", "ELEMENTS DE REPONSE"),
+                observations.mapIndexed { index, observation ->
+                    listOf(
+                        "${letter(index)}. ${observation.observation}",
+                        answers[observation.id] ?: if (observation.resolved) "Ok" else "En cours",
+                    )
+                },
+            )
+        }
     }
+
+    /** A, B, … Z, AA, AB … — the models' observation numbering. */
+    private fun letter(index: Int): String = if (index < 26) ('A' + index).toString() else letter(index / 26 - 1) + ('A' + index % 26)
 
     private fun renderAnnexes(
         document: XWPFDocument,
@@ -908,11 +1017,6 @@ class AnalysisSheetDocxExportService(
         value: String?,
     ) = cellText(cell, "$label : ${value.orRas()}")
 
-    private fun cellMultiline(
-        cell: XWPFTableCell,
-        text: String,
-    ) = text.lines().forEach { cellText(cell, it) }
-
     /** Merges a row's two cells into one full-width cell (content goes into the first). */
     private fun mergeRow(
         table: XWPFTable,
@@ -923,15 +1027,6 @@ class AnalysisSheetDocxExportService(
         (first.tcPr ?: first.addNewTcPr()).addNewHMerge().`val` = STMerge.RESTART
         val second = row.getCell(1).ctTc
         (second.tcPr ?: second.addNewTcPr()).addNewHMerge().`val` = STMerge.CONTINUE
-    }
-
-    private fun borderless(table: XWPFTable) {
-        table.setTopBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "auto")
-        table.setBottomBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "auto")
-        table.setLeftBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "auto")
-        table.setRightBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "auto")
-        table.setInsideHBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "auto")
-        table.setInsideVBorder(XWPFTable.XWPFBorderType.NONE, 0, 0, "auto")
     }
 
     /** Embeds a figure at the page's content width (capped), preserving its aspect ratio. */
@@ -1033,6 +1128,10 @@ class AnalysisSheetDocxExportService(
         val years: List<String> = emptyList(),
         val lines: List<FinancialLine> = emptyList(),
         val commentaire: String? = null,
+    )
+
+    private data class RatiosContent(
+        val observations: Map<String, String?> = emptyMap(),
     )
 
     private data class ImageContent(

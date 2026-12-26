@@ -1,5 +1,6 @@
 package com.nimba.analysissheet
 
+import com.nimba.TEST_PASSWORD
 import com.nimba.TestcontainersConfiguration
 import com.nimba.creditcase.ContractType
 import com.nimba.creditcase.CreateCreditCaseCommand
@@ -7,6 +8,7 @@ import com.nimba.creditcase.CreditCaseModuleApi
 import com.nimba.creditcase.ProductType
 import com.nimba.identity.internal.UserRepository
 import com.nimba.seedDriAnalyst
+import com.nimba.seedPlatformAdmin
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
@@ -115,6 +117,24 @@ class AnalysisSheetEndpointTest(
         assertEquals(200, sections.statusCode(), sections.body())
         assertContains(sections.body(), "\"key\":\"COVER_PROPOSITION\"")
         assertContains(sections.body(), "\"type\":\"COMPUTED\"")
+        assertContains(sections.body(), "\"key\":\"PILIER1_RATIOS\"")
+
+        val ratios =
+            client.send(
+                HttpRequest.newBuilder(URI("${path(caseId)}/ratios")).GET().build(),
+                HttpResponse.BodyHandlers.ofString(),
+            )
+        assertEquals(200, ratios.statusCode(), ratios.body())
+        assertContains(ratios.body(), "\"code\":\"LIQUIDITE_GENERALE\"")
+        assertContains(ratios.body(), "Supérieur à 100 %")
+
+        val observations =
+            client.send(
+                HttpRequest.newBuilder(URI("${path(caseId)}/observations")).GET().build(),
+                HttpResponse.BodyHandlers.ofString(),
+            )
+        assertEquals(200, observations.statusCode(), observations.body())
+        assertEquals("[]", observations.body())
 
         val updated =
             client.send(
@@ -184,5 +204,46 @@ class AnalysisSheetEndpointTest(
             )
 
         assertEquals(401, response.statusCode())
+    }
+
+    @Test
+    fun `only a platform admin changes the ratio norms`() {
+        val adminEmail = "admin-normes@banque.test"
+        seedPlatformAdmin(users, passwordEncoder, adminEmail)
+        val admin = HttpClient.newBuilder().cookieHandler(CookieManager()).build()
+        val login =
+            admin.send(
+                HttpRequest
+                    .newBuilder(URI("http://localhost:$port/api/v1/auth/login"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("""{"email":"$adminEmail","password":"$TEST_PASSWORD"}"""))
+                    .build(),
+                HttpResponse.BodyHandlers.ofString(),
+            )
+        assertEquals(200, login.statusCode())
+        val normsUrl = URI("http://localhost:$port/api/v1/admin/fa-ratio-norms")
+        val change =
+            HttpRequest
+                .newBuilder(normsUrl)
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString("""{"thresholds":{"ENDETTEMENT":150}}"""))
+                .build()
+
+        val updated = admin.send(change, HttpResponse.BodyHandlers.ofString())
+        assertEquals(200, updated.statusCode(), updated.body())
+        assertContains(updated.body(), "150")
+
+        val forbidden = authenticatedClient().send(change, HttpResponse.BodyHandlers.ofString())
+        assertEquals(403, forbidden.statusCode())
+
+        // Back to the bank's usual value, so other tests see the default.
+        admin.send(
+            HttpRequest
+                .newBuilder(normsUrl)
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString("""{"thresholds":{"ENDETTEMENT":50}}"""))
+                .build(),
+            HttpResponse.BodyHandlers.ofString(),
+        )
     }
 }

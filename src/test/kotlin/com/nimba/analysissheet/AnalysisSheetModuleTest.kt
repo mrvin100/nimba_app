@@ -155,7 +155,7 @@ class AnalysisSheetModuleTest(
         sheets.create(CreateAnalysisSheetCommand(caseId, analyst))
 
         assertFailsWith<ResponseStatusException> {
-            sheets.updateSection(caseId, FaSectionKey.PILIER3_RENTABILITE_BANQUE, "non éditable")
+            sheets.updateSection(caseId, FaSectionKey.PILIER2_RENTABILITE_BANQUE, "non éditable")
         }
         // The payer synthesis belongs to SANS_CONTRAT only — an AVEC_CONTRAT
         // dossier can never write it.
@@ -171,10 +171,10 @@ class AnalysisSheetModuleTest(
         uploadSchedule(caseId)
         sheets.create(CreateAnalysisSheetCommand(caseId, analyst))
 
-        val risques = sheets.sections(caseId).first { it.key == FaSectionKey.PILIER4_RISQUES }
+        val risques = sheets.sections(caseId).first { it.key == FaSectionKey.PILIER3_RISQUES }
 
         assertNull(risques.contentJson)
-        assertTrue(requireNotNull(risques.defaultContentJson).contains("Risque de crédit"))
+        assertTrue(requireNotNull(risques.defaultContentJson).contains("La maîtrise du cash"))
     }
 
     @Test

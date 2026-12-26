@@ -11,16 +11,23 @@ class FaSectionRegistryTest {
     private val sans = FaSectionRegistry.sectionsFor(FaVariant.LEASING_SANS_CONTRAT)
 
     @Test
-    fun `both leasing variants share the cover, pilier 1 core, pilier 3 and conclusion`() {
+    fun `both leasing variants share the cover, pilier 1, pilier 2 from 2_6, pilier 3, conclusion and observations`() {
         val shared =
             listOf(
                 FaSectionKey.COVER_INFOS_DEMANDE,
                 FaSectionKey.PILIER1_INFOS_GENERALES,
+                FaSectionKey.PILIER1_ENGAGEMENTS_EXTRA_BANCAIRES,
+                FaSectionKey.PILIER1_RATIOS,
                 FaSectionKey.PILIER1_SYNTHESE,
-                FaSectionKey.PILIER2_ENCAISSEMENTS,
-                FaSectionKey.PILIER3_HYPOTHESE_H1,
-                FaSectionKey.PILIER4_RISQUES,
-                FaSectionKey.CONCLUSION_CONDITIONS_BANQUE,
+                FaSectionKey.PILIER2_BESOINS,
+                FaSectionKey.PILIER2_H1_CEP,
+                FaSectionKey.PILIER2_H2_CEP,
+                FaSectionKey.PILIER2_SIMULATION_FINANCEMENT,
+                FaSectionKey.PILIER3_RISQUES,
+                FaSectionKey.PILIER3_SURETES,
+                FaSectionKey.CONCLUSION_FOURNISSEUR,
+                FaSectionKey.CONCLUSION_CONDITIONS_ACQUISITION,
+                FaSectionKey.OBSERVATIONS_REPONSES,
             )
         shared.forEach { key ->
             assertTrue(key in avec, "$key missing from AVEC_CONTRAT")
@@ -30,15 +37,18 @@ class FaSectionRegistryTest {
 
     @Test
     fun `pilier 2 is the contract presentation for AVEC and the market analysis for SANS`() {
-        assertTrue(FaSectionKey.PILIER2_CONTRAT in avec)
-        assertFalse(FaSectionKey.PILIER2_MARCHE_SECTEUR in avec)
-
-        assertTrue(FaSectionKey.PILIER2_MARCHE_SECTEUR in sans)
-        assertFalse(FaSectionKey.PILIER2_CONTRAT in sans)
+        listOf(FaSectionKey.PILIER2_CONTRAT, FaSectionKey.PILIER2_ENCAISSEMENTS, FaSectionKey.PILIER2_PLAN_TRESORERIE).forEach {
+            assertTrue(it in avec)
+            assertFalse(it in sans)
+        }
+        listOf(FaSectionKey.PILIER2_MARCHE_PRESENTATION, FaSectionKey.PILIER2_MARCHE_CONCURRENCE).forEach {
+            assertTrue(it in sans)
+            assertFalse(it in avec)
+        }
     }
 
     @Test
-    fun `only SANS_CONTRAT carries the payer synthesis and the annexes`() {
+    fun `only SANS_CONTRAT carries the payer synthesis and the annexes, both optional`() {
         val sansOnly =
             listOf(
                 FaSectionKey.PILIER1_SYNTHESE_PAYEUR,
@@ -49,6 +59,7 @@ class FaSectionRegistryTest {
         sansOnly.forEach { key ->
             assertTrue(key in sans, "$key missing from SANS_CONTRAT")
             assertFalse(key in avec, "$key must not apply to AVEC_CONTRAT")
+            assertTrue(key in FaSectionRegistry.OPTIONAL, "$key must be optional")
         }
     }
 
@@ -58,9 +69,15 @@ class FaSectionRegistryTest {
             val pilierOrder = sections.map { it.pilier }.distinct()
             assertEquals(pilierOrder, pilierOrder.sortedBy { it.ordinal }, "piliers out of document order")
         }
-        // §1.17 sits at the end of Pilier 1, right before Pilier 2.
+        // The payer synthesis closes Pilier 1, right before the market analysis.
         val afterSynthesePayeur = sans[sans.indexOf(FaSectionKey.PILIER1_SYNTHESE_PAYEUR) + 1]
-        assertEquals(FaSectionKey.PILIER2_MARCHE_SECTEUR, afterSynthesePayeur)
+        assertEquals(FaSectionKey.PILIER2_MARCHE_PRESENTATION, afterSynthesePayeur)
+        // Both variants reach 2.6 right after their own opening sections.
+        listOf(avec, sans).forEach { sections ->
+            val besoins = sections.indexOf(FaSectionKey.PILIER2_BESOINS)
+            assertEquals(FaPilier.PILIER_2, sections[besoins - 1].pilier)
+            assertEquals(FaSectionKey.PILIER2_SIMULATION_FINANCEMENT, sections[sections.indexOf(FaSectionKey.PILIER3_RISQUES) - 1])
+        }
     }
 
     @Test

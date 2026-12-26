@@ -106,13 +106,13 @@ class DrcScoringTest(
                 mapOf(
                     FaPilier.PILIER_1 to (4 to "Entreprise connue"),
                     FaPilier.PILIER_2 to (3 to null),
-                    FaPilier.PILIER_3 to (5 to null),
-                    FaPilier.PILIER_4 to (3 to "Sûretés à renforcer"),
+                    FaPilier.PILIER_3 to (4 to "Sûretés à renforcer"),
                 ),
                 "Avis favorable sous réserve",
             )
         assertEquals(1, first.versionNumber)
-        assertEquals(BigDecimal("3.75"), first.finalScore)
+        // (4 × 34 + 3 × 33 + 4 × 33) / 100
+        assertEquals(BigDecimal("3.67"), first.finalScore)
 
         val second = scoring.score(caseId, drc, allFours, null)
         assertEquals(2, second.versionNumber)
@@ -126,7 +126,7 @@ class DrcScoringTest(
             versions
                 .last()
                 .lines
-                .first { it.pilier == FaPilier.PILIER_4 }
+                .first { it.pilier == FaPilier.PILIER_3 }
                 .comment,
         )
     }
