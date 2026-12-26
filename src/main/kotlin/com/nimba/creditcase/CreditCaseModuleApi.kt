@@ -40,6 +40,12 @@ interface CreditCaseModuleApi {
         command: UpdateConditionsDeBanqueCommand,
     ): CreditCaseInfo
 
+    /** Replaces a case's financing details (objet, convention des garanties); 404 if unknown. */
+    fun updateFinancingDetails(
+        id: UUID,
+        command: UpdateFinancingDetailsCommand,
+    ): CreditCaseInfo
+
     fun findById(id: UUID): CreditCaseInfo?
 
     fun findByCaseNumber(caseNumber: String): CreditCaseInfo?

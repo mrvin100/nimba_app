@@ -174,7 +174,12 @@ class SecurityConfig(
                 // Generating and drafting the PV/FMP is a DCM act (design §2/§7); reads
                 // fall through to the GET rule above, already open to every reviewer.
                 // Matched before the DRI-only rule for the same reason as workflow.
-                it.requestMatchers("$base/credit-cases/*/pv/**", "$base/credit-cases/*/fmp/**").hasRole("DCM_MEMBER")
+                it
+                    .requestMatchers(
+                        "$base/credit-cases/*/pv/**",
+                        "$base/credit-cases/*/fmp/**",
+                        "$base/credit-cases/*/notification/**",
+                    ).hasRole("DCM_MEMBER")
                 // The Caution module (SMS, ACF...) backs DCM's tender-guarantee
                 // business — DCM-only. Finalizing a document into an official record,
                 // and reopening a dossier for correction, are reserved to a DCM manager;

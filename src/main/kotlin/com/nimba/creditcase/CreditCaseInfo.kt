@@ -28,4 +28,6 @@ data class CreditCaseInfo(
     val archivedAt: Instant? = null,
     val clientIdentity: ClientIdentityInfo = ClientIdentityInfo(),
     val conditionsDeBanque: ConditionsDeBanqueInfo = ConditionsDeBanqueInfo(),
+    val objetFinancement: String? = null,
+    val conventionGaranties: GuaranteeConvention? = null,
 )

@@ -78,6 +78,12 @@ class CreditCaseController(
         @Valid @RequestBody request: ConditionsDeBanqueRequest,
     ): CreditCaseResponse = creditCases.updateConditionsDeBanque(id, request.toCommand()).toResponse()
 
+    @PutMapping("/{id}/details-financement")
+    fun updateFinancingDetails(
+        @PathVariable id: UUID,
+        @Valid @RequestBody request: FinancingDetailsRequest,
+    ): CreditCaseResponse = creditCases.updateFinancingDetails(id, request.toCommand()).toResponse()
+
     @GetMapping
     fun list(
         @PageableDefault(size = 20, sort = ["createdAt"], direction = Sort.Direction.DESC) pageable: Pageable,

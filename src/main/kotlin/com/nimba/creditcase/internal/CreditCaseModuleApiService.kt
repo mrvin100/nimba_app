@@ -15,6 +15,7 @@ import com.nimba.creditcase.CreditCaseStatus
 import com.nimba.creditcase.ProductType
 import com.nimba.creditcase.UpdateConditionsDeBanqueCommand
 import com.nimba.creditcase.UpdateCreditCaseCommand
+import com.nimba.creditcase.UpdateFinancingDetailsCommand
 import com.nimba.identity.IdentityModuleApi
 import com.nimba.shared.getOrThrow
 import org.springframework.context.ApplicationEventPublisher
@@ -89,6 +90,18 @@ class CreditCaseModuleApiService(
     ): CreditCaseInfo {
         val case = creditCases.getOrThrow(id, "Dossier introuvable")
         case.conditionsDeBanque = command.toConditionsDeBanque()
+        case.updatedAt = Instant.now()
+        return infoOf(case)
+    }
+
+    @Transactional
+    override fun updateFinancingDetails(
+        id: UUID,
+        command: UpdateFinancingDetailsCommand,
+    ): CreditCaseInfo {
+        val case = creditCases.getOrThrow(id, "Dossier introuvable")
+        case.objetFinancement = command.objetFinancement?.trim()?.takeIf { it.isNotEmpty() }
+        case.conventionGaranties = command.conventionGaranties
         case.updatedAt = Instant.now()
         return infoOf(case)
     }
@@ -199,6 +212,8 @@ internal fun CreditCase.toCreditCaseInfo(client: ClientInfo?): CreditCaseInfo =
         archivedAt = archivedAt,
         clientIdentity = client?.toIdentityInfo() ?: ClientIdentityInfo(),
         conditionsDeBanque = conditionsOrEmpty().toInfo(),
+        objetFinancement = objetFinancement,
+        conventionGaranties = conventionGaranties,
     )
 
 /** The client's descriptive fields, as the FA/PV/FMP consume them (a subset of the client record). */

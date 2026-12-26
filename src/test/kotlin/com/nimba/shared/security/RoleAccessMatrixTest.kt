@@ -61,6 +61,8 @@ class RoleAccessMatrixTest(
             Endpoint("POST", "/credit-cases", dri),
             Endpoint("POST", "/credit-cases/$id/drc-scores", setOf(Actor.DRC)),
             Endpoint("POST", "/credit-cases/$id/pv", dcm),
+            Endpoint("POST", "/credit-cases/$id/notification", dcm),
+            Endpoint("PUT", "/credit-cases/$id/details-financement", dri),
             Endpoint("DELETE", "/credit-cases/$id", setOf(Actor.ADMIN)),
             Endpoint("GET", "/caution-dossiers", dcm),
             Endpoint("POST", "/cautions/$id/finalize", setOf(Actor.DCM_MANAGER)),

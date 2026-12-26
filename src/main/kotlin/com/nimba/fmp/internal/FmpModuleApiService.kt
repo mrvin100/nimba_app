@@ -2,6 +2,7 @@ package com.nimba.fmp.internal
 
 import com.nimba.creditcase.CreditCaseInfo
 import com.nimba.creditcase.CreditCaseModuleApi
+import com.nimba.creditcase.UpdateFinancingDetailsCommand
 import com.nimba.creditcase.getOrThrow
 import com.nimba.fmp.CreateFmpCommand
 import com.nimba.fmp.FmpInfo
@@ -44,6 +45,12 @@ class FmpModuleApiService(
         if (fmps.existsByCreditCaseId(command.creditCaseId)) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Une fiche de mise en place existe déjà pour ce dossier")
         }
+        // The objet is the dossier's own entry (also read by the FA and the notification):
+        // a value typed here replaces it, a blank one keeps it.
+        val typedObjet = command.objetFinancement?.trim()?.takeIf { it.isNotBlank() }
+        if (typedObjet != null && typedObjet != case.objetFinancement) {
+            creditCases.updateFinancingDetails(case.id, UpdateFinancingDetailsCommand(typedObjet, case.conventionGaranties))
+        }
         val saved =
             fmps.save(
                 Fmp(
@@ -51,7 +58,7 @@ class FmpModuleApiService(
                     createdBy = command.createdBy,
                     numeroPret = command.numeroPret,
                     garantieRef = command.garantieRef?.takeIf { it.isNotBlank() },
-                    objetFinancement = command.objetFinancement?.trim()?.takeIf { it.isNotBlank() },
+                    objetFinancement = typedObjet ?: case.objetFinancement,
                 ),
             )
         return saved.toInfo(case, pv)

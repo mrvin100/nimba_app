@@ -2,6 +2,7 @@ package com.nimba.creditcase.internal
 
 import com.nimba.creditcase.ContractType
 import com.nimba.creditcase.CreditCaseStatus
+import com.nimba.creditcase.GuaranteeConvention
 import com.nimba.creditcase.ProductType
 import jakarta.persistence.Column
 import jakarta.persistence.Embedded
@@ -77,6 +78,15 @@ class CreditCase(
      */
     @Embedded
     var conditionsDeBanque: ConditionsDeBanque? = ConditionsDeBanque()
+
+    /** What the financing is for (« l'acquisition de … »), entered once and printed by the FA, the notification and the FMP. */
+    @Column(name = "objet_financement", columnDefinition = "TEXT")
+    var objetFinancement: String? = null
+
+    /** How the guarantees still to be collected are formalized; see [GuaranteeConvention]. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "convention_garanties", length = 30)
+    var conventionGaranties: GuaranteeConvention? = null
 }
 
 /** [CreditCase.conditionsDeBanque], defaulting the "nothing captured yet" case to an empty value object. */
