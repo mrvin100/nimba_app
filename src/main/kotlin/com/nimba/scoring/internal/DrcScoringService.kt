@@ -17,7 +17,7 @@ import java.util.UUID
 
 /**
  * The DRC's scoring of a dossier (lot 9): a mark from 1 to 5 for each of the
- * four pillars of the fiche d'analyse, weighted into a final score out of 5.
+ * three pillars of the fiche d'analyse, weighted into a final score out of 5.
  * Only the DRC scores, and only while the dossier is in its analysis; each
  * scoring is kept as a new version. The weights are equal for now, and stored
  * on each line so a later change never rewrites an earlier scoring.
@@ -30,21 +30,23 @@ class DrcScoringService(
     private val identity: IdentityModuleApi,
 ) {
     companion object {
-        /** The scored phases with their weight in percent (equal weights, Vincent's choice of 19/12/2026). */
+        /**
+         * The scored phases with their weight in percent: equal weights
+         * (Vincent's choice of 19/12/2026), over the three piliers of the bank's
+         * December 2026 models — 34/33/33 since a weight is a whole percent.
+         */
         val WEIGHTS: Map<FaPilier, Int> =
             linkedMapOf(
-                FaPilier.PILIER_1 to 25,
-                FaPilier.PILIER_2 to 25,
-                FaPilier.PILIER_3 to 25,
-                FaPilier.PILIER_4 to 25,
+                FaPilier.PILIER_1 to 34,
+                FaPilier.PILIER_2 to 33,
+                FaPilier.PILIER_3 to 33,
             )
 
         val LABELS: Map<FaPilier, String> =
             mapOf(
                 FaPilier.PILIER_1 to "Pilier 1 : connaissance de l'entreprise",
-                FaPilier.PILIER_2 to "Pilier 2 : marché ou contrat",
-                FaPilier.PILIER_3 to "Pilier 3 : analyse financière",
-                FaPilier.PILIER_4 to "Pilier 4 : risques et sûretés",
+                FaPilier.PILIER_2 to "Pilier 2 : projet, contrat ou marché à financer",
+                FaPilier.PILIER_3 to "Pilier 3 : analyse des risques",
             )
     }
 

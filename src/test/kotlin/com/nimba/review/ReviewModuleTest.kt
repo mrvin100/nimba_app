@@ -146,7 +146,7 @@ class ReviewModuleTest(
         val caseId = dossierEnRevueDcm(dri)
         reviewService.submitReview(caseId, dcm, ReviewVerdict.APPROUVE, null)
 
-        reviewService.addComment(caseId, drc, FaSectionKey.PILIER4_RISQUES, "Risque de concentration à couvrir", null)
+        reviewService.addComment(caseId, drc, FaSectionKey.PILIER3_RISQUES, "Risque de concentration à couvrir", null)
         reviewService.submitReview(caseId, drc, ReviewVerdict.OBSERVATIONS, "Voir observations sur les risques")
 
         assertEquals(WorkflowStatus.CORRECTIONS_DRI, workflow.statusOf(caseId))

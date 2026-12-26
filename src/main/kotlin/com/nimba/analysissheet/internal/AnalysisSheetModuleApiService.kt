@@ -28,6 +28,7 @@ class AnalysisSheetModuleApiService(
     private val creditCases: CreditCaseModuleApi,
     private val amortizationSchedules: AmortizationScheduleModuleApi,
     private val unpublishGate: FaUnpublishGate,
+    private val ratios: FaRatioService,
 ) : AnalysisSheetModuleApi {
     @Transactional(readOnly = true)
     override fun findByCase(creditCaseId: UUID): AnalysisSheetInfo? = sheets.findByCreditCaseId(creditCaseId)?.toInfo()
@@ -120,6 +121,7 @@ class AnalysisSheetModuleApiService(
         val sheet = requireDraft(creditCaseId)
         sheet.status = AnalysisSheetStatus.PUBLISHED
         sheet.publishedAt = Instant.now()
+        sheet.ratioNormsJson = ratios.snapshot()
         sheet.updatedAt = sheet.publishedAt!!
         return sheet.toInfo()
     }
@@ -140,6 +142,7 @@ class AnalysisSheetModuleApiService(
         }
         sheet.status = AnalysisSheetStatus.DRAFT
         sheet.publishedAt = null
+        sheet.ratioNormsJson = null
         sheet.updatedAt = Instant.now()
         return sheet.toInfo()
     }
@@ -150,6 +153,7 @@ class AnalysisSheetModuleApiService(
         if (sheet.status == AnalysisSheetStatus.PUBLISHED) {
             sheet.status = AnalysisSheetStatus.DRAFT
             sheet.publishedAt = null
+            sheet.ratioNormsJson = null
             sheet.updatedAt = Instant.now()
         }
     }

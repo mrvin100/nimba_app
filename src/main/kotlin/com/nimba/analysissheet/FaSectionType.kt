@@ -22,6 +22,11 @@ package com.nimba.analysissheet
  * - [COMPUTED] — derived read-only from the TA and conditions de banque.
  * - [BOUND] — renders an existing dossier-level entity (identité, garanties,
  *   conditions de banque, articulation) that already has its own screen.
+ * - [RATIOS] — the five ratios computed from the bilan and the compte de
+ *   résultat against the bank's norms; only the per-ratio observations are
+ *   typed (`{"observations":{"IMMOBILISATION":"…",…}}`).
+ * - [OBSERVATIONS] — the DCM and comité observations, read from the workflow;
+ *   only the analyst's answers are typed (`{"reponses":{"<observationId>":"…"}}`).
  */
 enum class FaSectionType {
     NARRATIVE,
@@ -32,6 +37,8 @@ enum class FaSectionType {
     IMAGE,
     COMPUTED,
     BOUND,
+    RATIOS,
+    OBSERVATIONS,
     ;
 
     /** Whether this section type persists its own content, as opposed to being derived or bound. */
