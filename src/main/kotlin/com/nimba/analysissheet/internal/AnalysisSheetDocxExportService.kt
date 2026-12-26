@@ -20,6 +20,7 @@ import com.nimba.creditcase.ConditionsDeBanqueInfo
 import com.nimba.creditcase.CreditCaseInfo
 import com.nimba.creditcase.CreditCaseModuleApi
 import com.nimba.creditcase.FaVariant
+import com.nimba.creditcase.GuaranteeConvention
 import com.nimba.creditcase.getOrThrow
 import com.nimba.guarantee.GuaranteeInfo
 import com.nimba.guarantee.GuaranteeKind
@@ -185,7 +186,8 @@ class AnalysisSheetDocxExportService(
             listOf(
                 "Raison sociale" to ctx.case.clientName,
                 "Date et référence de la demande" to demande["reference"],
-                "Équipement" to demande["equipement"],
+                // Entered once on the dossier (« Objet du financement ») and reused by the notification and the FMP.
+                "Équipement" to ctx.case.objetFinancement,
                 "Montant" to (demande["montant"] ?: ctx.taSummary?.let { grouped(it.loanAmount) }),
                 "Concessionnaire" to demande["concessionnaire"],
                 "1er loyer TTC" to (demande["premierLoyerTtc"] ?: ctx.taSummary?.premierLoyerTtc?.let { grouped(it) }),
@@ -235,7 +237,7 @@ class AnalysisSheetDocxExportService(
 
         val garanties = blocks.getRow(2).getCell(0)
         cellTitle(garanties, "CONDITIONS DE GARANTIE")
-        guaranteeLines(ctx.guarantees).forEach { (text, bold) ->
+        guaranteeLines(ctx.guarantees, ctx.case.conventionGaranties).forEach { (text, bold) ->
             if (bold) cellTitle(garanties, text) else cellText(garanties, text)
         }
         spacer(document)
@@ -259,13 +261,17 @@ class AnalysisSheetDocxExportService(
         return lines
     }
 
-    private fun guaranteeLines(caseGuarantees: List<GuaranteeInfo>): List<Pair<String, Boolean>> {
+    private fun guaranteeLines(
+        caseGuarantees: List<GuaranteeInfo>,
+        convention: GuaranteeConvention?,
+    ): List<Pair<String, Boolean>> {
         val detenues = caseGuarantees.filter { it.kind == GuaranteeKind.DETENUE }
         val aRecueillir = caseGuarantees.filter { it.kind == GuaranteeKind.A_RECUEILLIR }
         val lines = mutableListOf<Pair<String, Boolean>>()
         lines += "DETENUES" to true
         if (detenues.isEmpty()) lines += "RAS" to false else detenues.forEach { lines += "${it.description.orRas()} ;" to false }
         lines += "RETENUES" to true
+        if (aRecueillir.isNotEmpty() && convention != null) lines += "${convention.label} avec :" to false
         if (aRecueillir.isEmpty()) lines += "RAS" to false else aRecueillir.forEach { lines += "${it.description.orRas()} ;" to false }
         return lines
     }
@@ -615,7 +621,7 @@ class AnalysisSheetDocxExportService(
     ) {
         when (key) {
             FaSectionKey.PILIER1_INFOS_GENERALES -> renderIdentityList(document, ctx)
-            FaSectionKey.PILIER3_SURETES -> renderSuretes(document, ctx.guarantees)
+            FaSectionKey.PILIER3_SURETES -> renderSuretes(document, ctx.guarantees, ctx.case.conventionGaranties)
             else -> paragraph(document, "RAS")
         }
     }
@@ -650,8 +656,9 @@ class AnalysisSheetDocxExportService(
     private fun renderSuretes(
         document: XWPFDocument,
         caseGuarantees: List<GuaranteeInfo>,
+        convention: GuaranteeConvention?,
     ) {
-        guaranteeLines(caseGuarantees).forEach { (text, bold) ->
+        guaranteeLines(caseGuarantees, convention).forEach { (text, bold) ->
             val p = document.createParagraph()
             p.alignment = ParagraphAlignment.BOTH
             if (bold) {

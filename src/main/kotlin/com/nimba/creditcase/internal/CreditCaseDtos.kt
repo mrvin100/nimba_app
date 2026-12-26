@@ -5,8 +5,10 @@ import com.nimba.creditcase.ConditionsDeBanqueInfo
 import com.nimba.creditcase.ContractType
 import com.nimba.creditcase.CreditCaseInfo
 import com.nimba.creditcase.CreditCaseStatus
+import com.nimba.creditcase.GuaranteeConvention
 import com.nimba.creditcase.ProductType
 import com.nimba.creditcase.UpdateConditionsDeBanqueCommand
+import com.nimba.creditcase.UpdateFinancingDetailsCommand
 import jakarta.validation.constraints.Digits
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
@@ -50,6 +52,8 @@ data class CreditCaseResponse(
     val archivedAt: Instant?,
     val clientIdentity: ClientIdentityInfo,
     val conditionsDeBanque: ConditionsDeBanqueInfo,
+    val objetFinancement: String?,
+    val conventionGaranties: GuaranteeConvention?,
 )
 
 internal fun CreditCaseInfo.toResponse(): CreditCaseResponse =
@@ -67,7 +71,19 @@ internal fun CreditCaseInfo.toResponse(): CreditCaseResponse =
         archivedAt = archivedAt,
         clientIdentity = clientIdentity,
         conditionsDeBanque = conditionsDeBanque,
+        objetFinancement = objetFinancement,
+        conventionGaranties = conventionGaranties,
     )
+
+/** Write payload for a case's financing details — see [UpdateFinancingDetailsCommand]. */
+data class FinancingDetailsRequest(
+    @field:Size(max = 500, message = "500 caractères maximum")
+    val objetFinancement: String? = null,
+    val conventionGaranties: GuaranteeConvention? = null,
+)
+
+internal fun FinancingDetailsRequest.toCommand(): UpdateFinancingDetailsCommand =
+    UpdateFinancingDetailsCommand(objetFinancement, conventionGaranties)
 
 /**
  * Write payload for a case's conditions-de-banque details — separate from
