@@ -27,6 +27,8 @@ import com.nimba.guarantee.GuaranteeKind
 import com.nimba.guarantee.GuaranteeModuleApi
 import com.nimba.shared.RichText
 import com.nimba.shared.WordText
+import com.nimba.supplier.SupplierInfo
+import com.nimba.supplier.SupplierModuleApi
 import org.apache.poi.util.Units
 import org.apache.poi.xwpf.usermodel.Document
 import org.apache.poi.xwpf.usermodel.ParagraphAlignment
@@ -78,6 +80,7 @@ class AnalysisSheetDocxExportService(
     private val observationsProvider: FaObservationsProvider,
     private val images: AnalysisSheetImageService,
     private val ratios: FaRatioService,
+    private val suppliers: SupplierModuleApi,
     private val objectMapper: ObjectMapper,
 ) {
     private val dateFormat = DateTimeFormatter.ofPattern("dd/MM/uuuu")
@@ -95,6 +98,7 @@ class AnalysisSheetDocxExportService(
                 taSummary = amortizationSchedules.scheduleSummary(creditCaseId),
                 taLines = amortizationSchedules.scheduleLines(creditCaseId),
                 guarantees = guarantees.listByCase(creditCaseId),
+                supplier = case.supplierId?.let { suppliers.findById(it) },
                 ratios = ratios.ratiosFor(creditCaseId),
                 observations = observationsProvider.observationsFor(creditCaseId),
             )
@@ -137,6 +141,7 @@ class AnalysisSheetDocxExportService(
         val taSummary: ScheduleSummary?,
         val taLines: List<ScheduleLineInfo>,
         val guarantees: List<GuaranteeInfo>,
+        val supplier: SupplierInfo?,
         val ratios: List<FaRatioInfo>,
         val observations: List<FaObservation>,
     ) {
@@ -189,7 +194,8 @@ class AnalysisSheetDocxExportService(
                 // Entered once on the dossier (« Objet du financement ») and reused by the notification and the FMP.
                 "Équipement" to ctx.case.objetFinancement,
                 "Montant" to (demande["montant"] ?: ctx.taSummary?.let { grouped(it.loanAmount) }),
-                "Concessionnaire" to demande["concessionnaire"],
+                // The dossier's supplier, from the referential: one entry, also printed by the bons.
+                "Concessionnaire" to (ctx.supplier?.raisonSociale ?: demande["concessionnaire"]),
                 "1er loyer TTC" to (demande["premierLoyerTtc"] ?: ctx.taSummary?.premierLoyerTtc?.let { grouped(it) }),
                 "Risque global" to demande["risqueGlobal"],
                 "Comité de crédit compétent" to demande["comiteCompetent"],
@@ -804,7 +810,11 @@ class AnalysisSheetDocxExportService(
         listOf(
             "OPPORTUNITES A SAISIR" to ctx.content(FaSectionKey.CONCLUSION_OPPORTUNITES),
             "ARTICULATION DU FINANCEMENT" to articulation,
-            "PRESENTATION DU FOURNISSEUR" to ctx.content(FaSectionKey.CONCLUSION_FOURNISSEUR),
+            "PRESENTATION DU FOURNISSEUR" to
+                (
+                    ctx.content(FaSectionKey.CONCLUSION_FOURNISSEUR)?.takeIf { !RichText.plainText(it).isNullOrBlank() }
+                        ?: ctx.supplier?.legalDescription()
+                ),
             "CONDITIONS D'ACQUISITION DE L'EQUIPEMENT" to ctx.content(FaSectionKey.CONCLUSION_CONDITIONS_ACQUISITION),
         ).forEachIndexed { index, (title, content) ->
             val rowIndex = index + 2

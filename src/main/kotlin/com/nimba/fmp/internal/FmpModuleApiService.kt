@@ -49,7 +49,10 @@ class FmpModuleApiService(
         // a value typed here replaces it, a blank one keeps it.
         val typedObjet = command.objetFinancement?.trim()?.takeIf { it.isNotBlank() }
         if (typedObjet != null && typedObjet != case.objetFinancement) {
-            creditCases.updateFinancingDetails(case.id, UpdateFinancingDetailsCommand(typedObjet, case.conventionGaranties))
+            creditCases.updateFinancingDetails(
+                case.id,
+                UpdateFinancingDetailsCommand(typedObjet, case.conventionGaranties, case.supplierId, case.numeroContratLeasing),
+            )
         }
         val saved =
             fmps.save(
