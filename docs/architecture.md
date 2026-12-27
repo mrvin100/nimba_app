@@ -72,7 +72,10 @@ com.nimba
 ├── review                DCM/DRC comments per FA section
 ├── workflow              cross-direction lifecycle (BROUILLON → revues → comité)
 ├── pv                    procès-verbal, frozen snapshot after the comité
+├── financingnotice       notification de financement (leasing), from the final PV
+├── leasingorder          bon de commande and bon à livrer, from the final PV
 ├── fmp                   fiche de mise en place, extract of the final PV
+├── supplier              equipment suppliers, entered once, reused by the FA and the bons
 ├── caution               DCM caution dossiers (SMS/ACF/AFC/PRO), fiche, notification
 ├── signatory             bank signatories printed on the documents
 ├── notification          in-app notifications

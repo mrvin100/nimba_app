@@ -80,7 +80,7 @@ class DrcScoringService(
             throw ResponseStatusException(HttpStatus.CONFLICT, "La notation se fait pendant l'analyse DRC du dossier")
         }
         if (marks.keys != WEIGHTS.keys) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Notez chacun des quatre piliers de la fiche d'analyse")
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Notez chacun des trois piliers de la fiche d'analyse")
         }
         if (marks.values.any { (mark, _) -> mark !in 1..5 }) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Chaque note va de 1 à 5")

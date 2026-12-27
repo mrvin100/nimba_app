@@ -67,6 +67,9 @@ par un **comité**, et donne lieu à un **remboursement** suivi jusqu'à clôtur
   - `guarantee` — garanties + pièces jointes.
   - `pv` — procès-verbal du comité (snapshot figé à la finalisation).
   - `fmp` — fiche de mise en place (extraite du PV figé).
+  `financingnotice` — notification de financement leasing (décision du PV figé, référence et signataires saisis).
+  `leasingorder` — bons de commande et à livrer (parties reprises du client, du fournisseur et de la banque).
+  `supplier` — référentiel des fournisseurs, saisis une fois.
   - `workflow` — machine à états inter-directions + notifications.
 - Politique par variante : `CaseTypePolicy` / `CaseTypePolicies`
   (`creditcase/CaseTypePolicy.kt`) — documents requis, format TA (`ScheduleFormat`),
