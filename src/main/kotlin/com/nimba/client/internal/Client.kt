@@ -73,6 +73,12 @@ class Client(
     @Column(name = "rccm")
     var rccm: String? = null
 
+    @Column(name = "capital_social", length = 100)
+    var capitalSocial: String? = null
+
+    @Column(name = "fonction_dirigeant", length = 100)
+    var fonctionDirigeant: String? = null
+
     @Column(name = "principal_dirigeant")
     var principalDirigeant: String? = null
 

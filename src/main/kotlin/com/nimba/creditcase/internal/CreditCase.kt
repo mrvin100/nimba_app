@@ -87,6 +87,14 @@ class CreditCase(
     @Enumerated(EnumType.STRING)
     @Column(name = "convention_garanties", length = 30)
     var conventionGaranties: GuaranteeConvention? = null
+
+    /** The equipment's supplier, by id in the supplier referential (no JPA link across modules). */
+    @Column(name = "supplier_id")
+    var supplierId: UUID? = null
+
+    /** The leasing contract's number (« CONTRAT DE LEASING N° … »), entered once. */
+    @Column(name = "numero_contrat_leasing", length = 50)
+    var numeroContratLeasing: String? = null
 }
 
 /** [CreditCase.conditionsDeBanque], defaulting the "nothing captured yet" case to an empty value object. */

@@ -37,6 +37,10 @@ data class CreateClientRequest(
     val codeNif: String? = null,
     @field:Size(max = 50, message = "50 caractères maximum")
     val rccm: String? = null,
+    @field:Size(max = 100, message = "100 caractères maximum")
+    val capitalSocial: String? = null,
+    @field:Size(max = 100, message = "100 caractères maximum")
+    val fonctionDirigeant: String? = null,
     @field:Size(max = 200, message = "200 caractères maximum")
     val principalDirigeant: String? = null,
     val dateEntreeRelation: LocalDate? = null,
@@ -66,6 +70,8 @@ internal fun CreateClientRequest.toCommand(createdBy: UUID): CreateClientCommand
         activiteDeBase = activiteDeBase,
         codeNif = codeNif,
         rccm = rccm,
+        capitalSocial = capitalSocial,
+        fonctionDirigeant = fonctionDirigeant,
         principalDirigeant = principalDirigeant,
         dateEntreeRelation = dateEntreeRelation,
         dateDerniereVisite = dateDerniereVisite,
@@ -94,6 +100,10 @@ data class UpdateClientRequest(
     val codeNif: String? = null,
     @field:Size(max = 50, message = "50 caractères maximum")
     val rccm: String? = null,
+    @field:Size(max = 100, message = "100 caractères maximum")
+    val capitalSocial: String? = null,
+    @field:Size(max = 100, message = "100 caractères maximum")
+    val fonctionDirigeant: String? = null,
     @field:Size(max = 200, message = "200 caractères maximum")
     val principalDirigeant: String? = null,
     val dateEntreeRelation: LocalDate? = null,
@@ -120,6 +130,8 @@ internal fun UpdateClientRequest.toCommand(): UpdateClientCommand =
         activiteDeBase = activiteDeBase,
         codeNif = codeNif,
         rccm = rccm,
+        capitalSocial = capitalSocial,
+        fonctionDirigeant = fonctionDirigeant,
         principalDirigeant = principalDirigeant,
         dateEntreeRelation = dateEntreeRelation,
         dateDerniereVisite = dateDerniereVisite,
@@ -149,6 +161,8 @@ data class ClientResponse(
     val activiteDeBase: String?,
     val codeNif: String?,
     val rccm: String?,
+    val capitalSocial: String?,
+    val fonctionDirigeant: String?,
     val principalDirigeant: String?,
     val dateEntreeRelation: LocalDate?,
     val dateDerniereVisite: LocalDate?,
@@ -174,6 +188,8 @@ internal fun ClientInfo.toResponse(): ClientResponse =
         activiteDeBase = activiteDeBase,
         codeNif = codeNif,
         rccm = rccm,
+        capitalSocial = capitalSocial,
+        fonctionDirigeant = fonctionDirigeant,
         principalDirigeant = principalDirigeant,
         dateEntreeRelation = dateEntreeRelation,
         dateDerniereVisite = dateDerniereVisite,
