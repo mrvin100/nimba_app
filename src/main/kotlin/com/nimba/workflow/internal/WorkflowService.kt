@@ -60,7 +60,7 @@ class WorkflowService(
          */
         val FOLLOW_UP_STAGES =
             setOf(WorkflowStatus.APPROUVE, WorkflowStatus.EN_SIGNATURE, WorkflowStatus.SIGNE, WorkflowStatus.EN_COURS)
-        const val FOLLOW_UP_HINT = "Cette étape se fait depuis l'onglet Suivi du dossier."
+        const val FOLLOW_UP_HINT = "Cette étape se fait depuis l'onglet « Après comité » du dossier."
     }
 
     @Transactional

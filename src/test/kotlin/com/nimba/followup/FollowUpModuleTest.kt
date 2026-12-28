@@ -290,7 +290,7 @@ class FollowUpModuleTest(
                 workflow.actFromEndpoint(dossier.caseId, dossier.dri, WorkflowAction.DECLARE_SIGNED, null)
             }
         assertEquals(HttpStatus.CONFLICT.value(), error.statusCode.value())
-        assertEquals("Cette étape se fait depuis l'onglet Suivi du dossier.", workflow.state(dossier.caseId, dossier.dri).hint)
+        assertEquals("Cette étape se fait depuis l'onglet « Après comité » du dossier.", workflow.state(dossier.caseId, dossier.dri).hint)
     }
 
     @Test

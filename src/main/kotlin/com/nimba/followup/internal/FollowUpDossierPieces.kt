@@ -6,7 +6,7 @@ import com.nimba.creditcase.DossierPieceProvider
 import org.springframework.stereotype.Component
 import java.util.UUID
 
-/** One bordereau line per signed piece, with its scan under 07-pieces-signees/ in the ZIP. */
+/** One bordereau line per signed piece, with its scan under 08-pieces-signees/ in the ZIP. */
 @Component
 class FollowUpDossierPieces(
     private val followUp: FollowUpService,
@@ -22,7 +22,7 @@ class FollowUpDossierPieces(
                 complete = key != null,
                 files =
                     if (key != null) {
-                        listOf(DossierFile("07-pieces-signees/piece-$number-${safe(piece.fileName ?: "scan")}", followUp.load(key)))
+                        listOf(DossierFile("08-pieces-signees/piece-$number-${safe(piece.fileName ?: "scan")}", followUp.load(key)))
                     } else {
                         emptyList()
                     },
