@@ -170,7 +170,7 @@ class PvModuleTest(
         assertEquals(LocalDate.of(2026, 7, 14), updated.seanceDate)
         assertEquals(1, updated.debats.size)
 
-        val finalized = pvs.finalize(caseId)
+        val finalized = pvs.finalize(caseId, dcm)
         assertEquals(PvStatus.FINAL, finalized.status)
         val snapshot = requireNotNull(finalized.snapshot)
         assertEquals("SARL", snapshot.identite.formeJuridique)
@@ -195,7 +195,7 @@ class PvModuleTest(
         val dcm = memberId("pv-blank-dcm@banque.test", Department.DCM)
         pvs.create(CreatePvCommand(caseId, dcm, LocalDate.of(2026, 7, 13)))
 
-        val finalized = pvs.finalize(caseId)
+        val finalized = pvs.finalize(caseId, dcm)
 
         val snapshot = requireNotNull(finalized.snapshot)
         assertNull(snapshot.identite.formeJuridique)
@@ -222,7 +222,7 @@ class PvModuleTest(
         val caseId = approvedDossier()
         val dcm = memberId("pv-locked-dcm@banque.test", Department.DCM)
         pvs.create(CreatePvCommand(caseId, dcm, LocalDate.of(2026, 7, 13)))
-        pvs.finalize(caseId)
+        pvs.finalize(caseId, dcm)
 
         assertFailsWith<ResponseStatusException> {
             pvs.updateDraft(
@@ -230,7 +230,7 @@ class PvModuleTest(
                 UpdatePvDraftCommand(LocalDate.of(2026, 7, 13), null, null, emptyList()),
             )
         }
-        assertFailsWith<ResponseStatusException> { pvs.finalize(caseId) }
+        assertFailsWith<ResponseStatusException> { pvs.finalize(caseId, dcm) }
     }
 
     @Test
@@ -238,7 +238,7 @@ class PvModuleTest(
         val caseId = approvedDossier()
         val dcm = memberId("pv-purge-dcm@banque.test", Department.DCM)
         pvs.create(CreatePvCommand(caseId, dcm, LocalDate.of(2026, 7, 13)))
-        pvs.finalize(caseId)
+        pvs.finalize(caseId, dcm)
 
         creditCases.delete(caseId)
 

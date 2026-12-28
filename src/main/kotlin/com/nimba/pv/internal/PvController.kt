@@ -65,7 +65,7 @@ class PvController(
     @PostMapping("/finalize")
     fun finalize(
         @PathVariable caseId: UUID,
-    ): PvResponse = pvs.finalize(caseId).toResponse()
+    ): PvResponse = pvs.finalize(caseId, currentUser.id()).toResponse()
 
     /** Only reachable once the PV is FINAL — a draft has no snapshot to print. */
     @GetMapping("/export/docx")

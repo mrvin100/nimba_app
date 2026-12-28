@@ -111,7 +111,7 @@ class FinancingNoticeModuleTest(
         workflow.act(caseId, comite2, WorkflowAction.APPROVE, null)
 
         pvs.create(CreatePvCommand(caseId, dcm, LocalDate.of(2026, 7, 13)))
-        pvs.finalize(caseId)
+        pvs.finalize(caseId, dcm)
         return caseId
     }
 

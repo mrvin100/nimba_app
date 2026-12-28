@@ -139,7 +139,7 @@ class PvDocxExportTest(
                 debats = listOf(PvDebat("Situation actuelle des engagements", "Client vient de rembourser", "Ras")),
             ),
         )
-        pvs.finalize(caseId)
+        pvs.finalize(caseId, dcm)
 
         val result = export.export(caseId)
         val text = allText(result.content)

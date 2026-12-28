@@ -25,6 +25,10 @@ interface PvModuleApi {
     /**
      * Locks the PV, freezing a [PvSnapshot] of the dossier's current identité,
      * articulation, garanties and conditions de banque. 409 if already FINAL.
+     * Publishes [PvFinalized] so the follow-up opens the signature step.
      */
-    fun finalize(creditCaseId: UUID): PvInfo
+    fun finalize(
+        creditCaseId: UUID,
+        finalizedBy: UUID,
+    ): PvInfo
 }
