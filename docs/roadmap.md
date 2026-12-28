@@ -18,14 +18,19 @@ Nimba runs the credit-dossier lifecycle of a bank's directions:
 
 - **DRI** builds the leasing dossier: client, amortization schedule (TA), trades,
   fiche d'analyse (FA), guarantees, bank conditions, then submits it.
-- **DCM** reviews it, then after the committee writes the PV and the FMP; it also
-  runs the caution dossiers (SMS, ACF, AFC, PRO).
-- **DRC** analyses and scores it pillar by pillar.
+- **DCM** reviews it, then after the committee writes the PV, the notification de
+  financement, the bons de commande and à livrer, and the FMP; it also runs the
+  caution dossiers (SMS, ACF, AFC, PRO).
+- **DRC** analyses and scores it pillar by pillar (three pillars, weighted 34/33/33).
 - **Comité** decides.
 - **Admin** manages accounts, the organisation, signatories, the licence and the
   audit trail.
 
-Every generated document follows the bank's reference models (lot 2).
+Every generated document follows the bank's reference models (lot 2, then lots
+A to C for the December 2026 models). A piece of information is entered once and
+reused by every document that needs it: the objet du financement, the guarantee
+convention, the supplier and the leasing contract number live on the dossier, the
+client's legal details on the client record.
 
 ## Done
 
@@ -44,12 +49,20 @@ Every generated document follows the bank's reference models (lot 2).
 | 12 | Clean-up before production: this roadmap, dead code removed, version 1.0.0, server laptop kept awake | NIMBA-98 |
 | 13 | Releases: one `v<version>` tag on both repositories publishes the API and the signed MSI (see `release.md`) | NIMBA-98 |
 | 14 | In-app help (« Aide »): French user guide with annotated screen captures, searchable offline | NIMBA-99 |
+| — | Security review: session id renewed at login, role matrix test, CSP, dependency updates; releases v1.0.0 to v1.0.4 | NIMBA-101 |
+| A | Fiche d'analyse on the bank's December 2026 models: three pillars, ratios with admin-set norms frozen per published sheet, DCM and comité observations with the DRI's answers, rich text (Tiptap) | NIMBA-102 |
+| B | Notification de financement (leasing), generated from the final PV; objet du financement and guarantee convention entered once on the dossier | NIMBA-103 |
+| C | Supplier referential, bons de commande and à livrer, client share capital and dirigeant's title | NIMBA-104 |
+| — | After the comité: signed pieces collected by the DRI (free list, one scan each), DCM check and mise en place, planned repayment from the TA, closing with a note | NIMBA-106 |
 
 ## Next
 
 | Lot | What | Status |
 | --- | --- | --- |
-| — | First release, v1.0.0: the vendor licence key in `application.yaml`, the update signing key in GitHub, then the tags | Waiting on the two keys |
+| — | Release v1.0.5 with lots A to C and the after-comité follow-up | Version PRs open, then the tags |
+| — | Leasing contract document generated from the dossier | Waiting on the bank's contract model |
+| — | Unpaid instalments: Nimba shows the planned schedule only, actual payments stay in the core-banking software | Not planned |
+| — | Code-signing certificate for the MSI (removes the SmartScreen warning) | Deferred |
 | 4 | MC2 / MUFFA: the product exists in the catalogue but its schedule import (core-banking format) and FA sections are not built | Waiting on sample files and the FA model |
 
 ## Known limits

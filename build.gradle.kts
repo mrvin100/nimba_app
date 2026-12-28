@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "com.nimba"
-version = "1.0.4"
+version = "1.0.5"
 
 extra["springModulithVersion"] = "2.1.0"
 

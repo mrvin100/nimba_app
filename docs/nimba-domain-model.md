@@ -67,6 +67,11 @@ par un **comité**, et donne lieu à un **remboursement** suivi jusqu'à clôtur
   - `guarantee` — garanties + pièces jointes.
   - `pv` — procès-verbal du comité (snapshot figé à la finalisation).
   - `fmp` — fiche de mise en place (extraite du PV figé).
+  `financingnotice` — notification de financement leasing (décision du PV figé, référence et signataires saisis).
+  `leasingorder` — bons de commande et à livrer (parties reprises du client, du fournisseur et de la banque).
+  `supplier` — référentiel des fournisseurs, saisis une fois.
+  `followup` — suivi après comité : pièces signées recueillies par la DRI (liste libre, un scan par pièce),
+  dates de mise en place et de clôture saisies par la DCM, échéancier prévu lu dans le TA.
   - `workflow` — machine à états inter-directions + notifications.
 - Politique par variante : `CaseTypePolicy` / `CaseTypePolicies`
   (`creditcase/CaseTypePolicy.kt`) — documents requis, format TA (`ScheduleFormat`),
@@ -102,11 +107,15 @@ Machine à états inter-directions (DRI → DCM → DRC → COMITÉ), 14 états 
 ```
 BROUILLON → EN_REVUE_DCM → EN_REVUE_DRC → CORRECTIONS_DRI / A_COMPLETER
           → EN_VERIFICATION_DCM → PRET_POUR_COMITE → APPROUVE
-          → (PV → FMP → EN_SIGNATURE → SIGNE → EN_COURS → CLOTURE)
+          → PV finalisé → EN_SIGNATURE ⇄ SIGNE → EN_COURS → CLOTURE
 rejet : … → EN_ARCHIVAGE → REJETE
 ```
 
 - Deux approbations comité **distinctes** requises (`comiteApprovalsRequired`).
+- Après le comité, le module `followup` pilote les étapes : la finalisation du PV (événement
+  `PvFinalized`) ouvre EN_SIGNATURE ; la DRI déclare le dossier SIGNE une fois chaque pièce scannée ;
+  la DCM renvoie en EN_SIGNATURE ou confirme la mise en place (FMP requise) → EN_COURS, puis clôture
+  avec une note → CLOTURE. Ces étapes sont refusées sur l'endpoint générique du workflow.
 - Tout retour vers la DRI invalide les approbations.
 - Chaque transition journalisée (`WorkflowEvent`) + notification (`notification`).
 - Le workflow est initialisé/purgé **par événements** (`CreditCaseCreated` /
