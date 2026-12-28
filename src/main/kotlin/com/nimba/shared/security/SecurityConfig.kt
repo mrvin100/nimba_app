@@ -180,6 +180,13 @@ class SecurityConfig(
                         "$base/credit-cases/*/fmp/**",
                         "$base/credit-cases/*/notification/**",
                         "$base/credit-cases/*/bons/**",
+                        // Suivi après comité: the DCM opens the signature, sends pieces
+                        // back, confirms the mise en place and closes; the DRI's pieces
+                        // and declaration fall through to the DRI-only rule below.
+                        "$base/credit-cases/*/suivi/ouvrir",
+                        "$base/credit-cases/*/suivi/retour",
+                        "$base/credit-cases/*/suivi/mise-en-place",
+                        "$base/credit-cases/*/suivi/cloture",
                     ).hasRole("DCM_MEMBER")
                 // The Caution module (SMS, ACF...) backs DCM's tender-guarantee
                 // business — DCM-only. Finalizing a document into an official record,

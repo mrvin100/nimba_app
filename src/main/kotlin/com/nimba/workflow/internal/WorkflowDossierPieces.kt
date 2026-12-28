@@ -82,6 +82,10 @@ class WorkflowDossierPieces(
                 WorkflowAction.SEND_TO_COMITE to "Envoi au comité",
                 WorkflowAction.REJECT to "Rejet",
                 WorkflowAction.ARCHIVE to "Archivage",
+                WorkflowAction.OPEN_SIGNATURE to "Ouverture de la signature",
+                WorkflowAction.DECLARE_SIGNED to "Déclaration des pièces signées",
+                WorkflowAction.CONFIRM_SETUP to "Mise en place",
+                WorkflowAction.CLOSE to "Clôture",
             )
     }
 }

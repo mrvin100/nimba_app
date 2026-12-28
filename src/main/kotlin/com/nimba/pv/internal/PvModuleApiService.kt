@@ -11,6 +11,7 @@ import com.nimba.creditcase.getOrThrow
 import com.nimba.guarantee.GuaranteeModuleApi
 import com.nimba.pv.CreatePvCommand
 import com.nimba.pv.PvDebat
+import com.nimba.pv.PvFinalized
 import com.nimba.pv.PvGuaranteeSnapshot
 import com.nimba.pv.PvInfo
 import com.nimba.pv.PvModuleApi
@@ -19,6 +20,7 @@ import com.nimba.pv.PvStatus
 import com.nimba.pv.UpdatePvDraftCommand
 import com.nimba.workflow.WorkflowModuleApi
 import com.nimba.workflow.WorkflowStatus
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -36,6 +38,7 @@ class PvModuleApiService(
     private val guarantees: GuaranteeModuleApi,
     private val workflow: WorkflowModuleApi,
     private val analysisSheets: AnalysisSheetModuleApi,
+    private val events: ApplicationEventPublisher,
 ) : PvModuleApi {
     @Transactional(readOnly = true)
     override fun findByCase(creditCaseId: UUID): PvInfo? = pvs.findByCreditCaseId(creditCaseId)?.toInfo()
@@ -80,7 +83,10 @@ class PvModuleApiService(
     }
 
     @Transactional
-    override fun finalize(creditCaseId: UUID): PvInfo {
+    override fun finalize(
+        creditCaseId: UUID,
+        finalizedBy: UUID,
+    ): PvInfo {
         val pv = requireDraft(creditCaseId)
         val case = creditCases.getOrThrow(creditCaseId)
         val articulation =
@@ -102,6 +108,7 @@ class PvModuleApiService(
         guarantees.listByCase(creditCaseId).forEach { guarantee ->
             guaranteeSnapshotRows.save(PvGuaranteeSnapshotRow(pvId, guarantee.kind, guarantee.description))
         }
+        events.publishEvent(PvFinalized(creditCaseId, finalizedBy))
         return pv.toInfo()
     }
 

@@ -52,6 +52,15 @@ class WorkflowService(
 
         /** Statuses whose next step needs a complete dossier: the DRI's submission and the envoi comité. */
         val COMPLETENESS_GATED = DRI_EDITING_STATUSES + WorkflowStatus.EN_VERIFICATION_DCM
+
+        /**
+         * After the comité: the PV, the signed pieces, the mise en place and the
+         * closing. These steps are driven from the follow-up surface (which checks
+         * the PV, the pieces and the FMP), never from the workflow endpoint.
+         */
+        val FOLLOW_UP_STAGES =
+            setOf(WorkflowStatus.APPROUVE, WorkflowStatus.EN_SIGNATURE, WorkflowStatus.SIGNE, WorkflowStatus.EN_COURS)
+        const val FOLLOW_UP_HINT = "Cette étape se fait depuis l'onglet « Après comité » du dossier."
     }
 
     @Transactional
@@ -95,6 +104,7 @@ class WorkflowService(
             }
             throw conflict(REVIEW_VERDICT_HINT)
         }
+        if (status in FOLLOW_UP_STAGES) throw conflict(FOLLOW_UP_HINT)
         return act(creditCaseId, callerId, action, comment)
     }
 
@@ -153,7 +163,7 @@ class WorkflowService(
         )
         if (to != from) {
             val caseNumber = creditCases.findById(creditCaseId)?.caseNumber ?: creditCaseId.toString()
-            notifyNextActor(creditCaseId, caseNumber, to)
+            notifyNextActor(creditCaseId, caseNumber, from, to)
         }
         return workflow.toState(callerId, identity.departmentsOf(callerId))
     }
@@ -162,6 +172,7 @@ class WorkflowService(
     private fun notifyNextActor(
         creditCaseId: UUID,
         caseNumber: String,
+        from: WorkflowStatus,
         to: WorkflowStatus,
     ) {
         when (to) {
@@ -205,6 +216,24 @@ class WorkflowService(
             }
             WorkflowStatus.BROUILLON ->
                 notifications.notifyDepartment(Department.DRI, creditCaseId, "Dossier $caseNumber renvoyé pour modifications")
+            WorkflowStatus.EN_SIGNATURE ->
+                notifications.notifyDepartment(
+                    Department.DRI,
+                    creditCaseId,
+                    if (from == WorkflowStatus.SIGNE) {
+                        "Dossier $caseNumber : pièces signées à reprendre selon la DCM"
+                    } else {
+                        "Dossier $caseNumber : PV finalisé, pièces signées à recueillir auprès du client"
+                    },
+                )
+            WorkflowStatus.SIGNE ->
+                notifications.notifyDepartment(Department.DCM, creditCaseId, "Dossier $caseNumber : pièces signées à vérifier")
+            WorkflowStatus.EN_COURS ->
+                notifications.notifyDepartment(Department.DRI, creditCaseId, "Dossier $caseNumber mis en place")
+            WorkflowStatus.CLOTURE -> {
+                notifications.notifyDepartment(Department.DRI, creditCaseId, "Dossier $caseNumber clôturé")
+                notifications.notifyDepartment(Department.DCM, creditCaseId, "Dossier $caseNumber clôturé")
+            }
             else -> {}
         }
     }
@@ -248,10 +277,9 @@ class WorkflowService(
     /** How many dossiers are currently awaiting action from each direction (same ownership as the queues). */
     @Transactional(readOnly = true)
     fun pendingCountByDepartment(): Map<Department, Long> =
-        WorkflowStatus.entries
-            .mapNotNull { status -> reviewDepartment(status)?.let { it to workflows.countByStatus(status) } }
-            .groupBy({ it.first }, { it.second })
-            .mapValues { (_, counts) -> counts.sum() }
+        Department.entries.associateWith { department ->
+            reviewedStatuses(department).sumOf { workflows.countByStatus(it) }
+        }
 
     /**
      * Average time (hours) a dossier spends in each status before moving on, derived
@@ -316,6 +344,8 @@ class WorkflowService(
 
             WorkflowAction.REQUEST_CHANGES ->
                 when (workflow.status) {
+                    // A signed piece to redo: back to the collection, the FA stays as approved.
+                    WorkflowStatus.SIGNE -> WorkflowStatus.EN_SIGNATURE
                     // The DCM review loop restarts the dossier from the draft.
                     WorkflowStatus.EN_REVUE_DCM -> returnToDri(workflow, WorkflowStatus.BROUILLON)
                     // DRC observations (and a DCM verification bounce) stay in
@@ -343,6 +373,13 @@ class WorkflowService(
                 creditCases.archive(workflow.creditCaseId)
                 WorkflowStatus.REJETE
             }
+
+            // The follow-up module checks each step's preconditions (final PV,
+            // every piece scanned, FMP generated) before calling.
+            WorkflowAction.OPEN_SIGNATURE -> WorkflowStatus.EN_SIGNATURE
+            WorkflowAction.DECLARE_SIGNED -> WorkflowStatus.SIGNE
+            WorkflowAction.CONFIRM_SETUP -> WorkflowStatus.EN_COURS
+            WorkflowAction.CLOSE -> WorkflowStatus.CLOTURE
         }
 
     private fun requireComplete(creditCaseId: UUID) {
@@ -395,6 +432,7 @@ class WorkflowService(
             when {
                 !actionable -> null
                 status in REVIEW_STAGES -> REVIEW_VERDICT_HINT
+                status in FOLLOW_UP_STAGES -> FOLLOW_UP_HINT
                 missing.isEmpty() -> null
                 status == WorkflowStatus.EN_VERIFICATION_DCM ->
                     "Avant l'envoi au comité, il manque ${missing.joinToString(", ")}."
@@ -448,25 +486,44 @@ class WorkflowService(
             WorkflowStatus.PRET_POUR_COMITE ->
                 setOf(WorkflowAction.APPROVE, WorkflowAction.REQUEST_COMPLETION, WorkflowAction.REJECT)
             WorkflowStatus.EN_ARCHIVAGE -> setOf(WorkflowAction.ARCHIVE)
+            WorkflowStatus.APPROUVE -> setOf(WorkflowAction.OPEN_SIGNATURE)
+            WorkflowStatus.EN_SIGNATURE -> setOf(WorkflowAction.DECLARE_SIGNED)
+            WorkflowStatus.SIGNE -> setOf(WorkflowAction.CONFIRM_SETUP, WorkflowAction.REQUEST_CHANGES)
+            WorkflowStatus.EN_COURS -> setOf(WorkflowAction.CLOSE)
             else -> emptySet()
         }
 
     /** The direction whose turn it is to act at a given status, or null at a terminal state. */
     private fun reviewDepartment(status: WorkflowStatus): Department? =
         when (status) {
-            WorkflowStatus.BROUILLON, WorkflowStatus.CORRECTIONS_DRI, WorkflowStatus.A_COMPLETER -> Department.DRI
-            WorkflowStatus.EN_REVUE_DCM, WorkflowStatus.EN_VERIFICATION_DCM, WorkflowStatus.EN_ARCHIVAGE -> Department.DCM
+            WorkflowStatus.BROUILLON, WorkflowStatus.CORRECTIONS_DRI, WorkflowStatus.A_COMPLETER,
+            WorkflowStatus.EN_SIGNATURE,
+            -> Department.DRI
+            WorkflowStatus.EN_REVUE_DCM, WorkflowStatus.EN_VERIFICATION_DCM, WorkflowStatus.EN_ARCHIVAGE,
+            WorkflowStatus.APPROUVE, WorkflowStatus.SIGNE, WorkflowStatus.EN_COURS,
+            -> Department.DCM
             WorkflowStatus.EN_REVUE_DRC -> Department.DRC
             WorkflowStatus.PRET_POUR_COMITE -> Department.COMITE
             else -> null
         }
 
-    /** The statuses a direction acts on (inverse of [reviewDepartment]), for the queues. */
+    /**
+     * The statuses a direction has to act on (inverse of [reviewDepartment]), for the
+     * queues and pending counts. EN_COURS is left out: a running repayment only waits
+     * for its closing, so it would sit in the DCM queue for months.
+     */
     private fun reviewedStatuses(department: Department): List<WorkflowStatus> =
         when (department) {
-            Department.DRI -> listOf(WorkflowStatus.BROUILLON, WorkflowStatus.CORRECTIONS_DRI, WorkflowStatus.A_COMPLETER)
+            Department.DRI ->
+                listOf(WorkflowStatus.BROUILLON, WorkflowStatus.CORRECTIONS_DRI, WorkflowStatus.A_COMPLETER, WorkflowStatus.EN_SIGNATURE)
             Department.DCM ->
-                listOf(WorkflowStatus.EN_REVUE_DCM, WorkflowStatus.EN_VERIFICATION_DCM, WorkflowStatus.EN_ARCHIVAGE)
+                listOf(
+                    WorkflowStatus.EN_REVUE_DCM,
+                    WorkflowStatus.EN_VERIFICATION_DCM,
+                    WorkflowStatus.EN_ARCHIVAGE,
+                    WorkflowStatus.APPROUVE,
+                    WorkflowStatus.SIGNE,
+                )
             Department.DRC -> listOf(WorkflowStatus.EN_REVUE_DRC)
             Department.COMITE -> listOf(WorkflowStatus.PRET_POUR_COMITE)
         }
@@ -481,5 +538,6 @@ class WorkflowService(
                     WorkflowAction.REQUEST_COMPLETION,
                     WorkflowAction.REJECT,
                     WorkflowAction.ARCHIVE,
+                    WorkflowAction.CLOSE,
                 )
 }
