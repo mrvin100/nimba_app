@@ -75,6 +75,7 @@ com.nimba
 ├── financingnotice       notification de financement (leasing), from the final PV
 ├── leasingorder          bon de commande and bon à livrer, from the final PV
 ├── fmp                   fiche de mise en place, extract of the final PV
+├── followup              after the comité: signed pieces, mise en place, planned repayment, closing
 ├── supplier              equipment suppliers, entered once, reused by the FA and the bons
 ├── caution               DCM caution dossiers (SMS/ACF/AFC/PRO), fiche, notification
 ├── signatory             bank signatories printed on the documents

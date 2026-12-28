@@ -53,12 +53,15 @@ client's legal details on the client record.
 | A | Fiche d'analyse on the bank's December 2026 models: three pillars, ratios with admin-set norms frozen per published sheet, DCM and comité observations with the DRI's answers, rich text (Tiptap) | NIMBA-102 |
 | B | Notification de financement (leasing), generated from the final PV; objet du financement and guarantee convention entered once on the dossier | NIMBA-103 |
 | C | Supplier referential, bons de commande and à livrer, client share capital and dirigeant's title | NIMBA-104 |
+| — | After the comité: signed pieces collected by the DRI (free list, one scan each), DCM check and mise en place, planned repayment from the TA, closing with a note | NIMBA-106 |
 
 ## Next
 
 | Lot | What | Status |
 | --- | --- | --- |
-| — | Release v1.0.5 with lots A to C | Version PRs open, then the tags |
+| — | Release v1.0.5 with lots A to C and the after-comité follow-up | Version PRs open, then the tags |
+| — | Leasing contract document generated from the dossier | Waiting on the bank's contract model |
+| — | Unpaid instalments: Nimba shows the planned schedule only, actual payments stay in the core-banking software | Not planned |
 | — | Code-signing certificate for the MSI (removes the SmartScreen warning) | Deferred |
 | 4 | MC2 / MUFFA: the product exists in the catalogue but its schedule import (core-banking format) and FA sections are not built | Waiting on sample files and the FA model |
 
